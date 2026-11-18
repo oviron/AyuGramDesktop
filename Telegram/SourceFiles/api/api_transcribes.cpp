@@ -28,6 +28,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/layers/generic_box.h"
 #include "window/window_session_controller.h"
 
+// AyuGram includes
+#include "core/application.h"
+#include "core/core_settings.h"
+
+
 namespace Api {
 namespace {
 
@@ -415,9 +420,10 @@ void Transcribes::summarize(not_null<HistoryItem*> item) {
 
 	const auto id = item->fullId();
 	const auto translatedTo = item->history()->translatedTo();
-	const auto langCode = translatedTo
-		? translatedTo.twoLetterCode()
-		: QString();
+	// AyuGram: without to_lang the server may summarize in a wrong language.
+	const auto langCode = (translatedTo
+		? translatedTo
+		: Core::App().settings().translateTo()).twoLetterCode();
 	const auto requestId = _api.request(MTPmessages_SummarizeText(
 		langCode.isEmpty()
 			? MTP_flags(0)

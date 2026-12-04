@@ -181,6 +181,9 @@ jobs:
             ThirdParty
           key: macos-universal-release-${{ steps.toolchain.outputs.id }}-${{ hashFiles('AyuGramDesktop/Telegram/build/prepare/**', 'AyuGramDesktop/Telegram/build/qt_version.py') }}
           lookup-only: true
+      - name: Disable sparse checkout
+        if: steps.libraries-lookup.outputs.cache-hit != 'true'
+        run: git -C AyuGramDesktop sparse-checkout disable
       - uses: actions/checkout@v7
         if: steps.libraries-lookup.outputs.cache-hit != 'true'
         with:

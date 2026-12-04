@@ -149,7 +149,7 @@ jobs:
     needs: validate
     if: needs.validate.outputs.targets != 'windows'
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 300
     permissions:
       contents: read
       actions: write

@@ -1,5 +1,18 @@
 # Changelog
 
+## 7.5.0 - 2026-12-04
+
+- Updated the application base to Telegram Desktop 7.5.0 ahead of an AyuGram
+  release of it: on-device voice message transcription and live dictation
+  backed by `tinyasr` and `tinylid` speech models, Dictation settings, sending
+  trimmed voice messages with only the kept audio and levels, Transcription
+  moved under Speakers and Camera, source channel shown on forwarded News
+  posts, and fixes for crashes closing boxes with their top menu open and
+  concurrent OpenAL device list reads.
+- `lib_ui` comes from this fork's copy of AyuGram's branch with Telegram
+  Desktop 7.5.0 (`0213b59`) merged in; `codegen` stays on its 7.4.7 branch,
+  and `lib_tl` did not move.
+
 ## 7.4.7 - 2026-11-27
 
 - Updated the application base to Telegram Desktop 7.4.7 ahead of an AyuGram

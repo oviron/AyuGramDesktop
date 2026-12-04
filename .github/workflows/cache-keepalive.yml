@@ -54,6 +54,22 @@ jobs:
           restore-keys: ccache-macos-x86_64-release-
           lookup-only: true
           fail-on-cache-miss: true
+      - uses: actions/cache/restore@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: /Users/runner/work/AyuGramDesktop/AyuGramDesktop/widget-helper-cache
+          key: widget-helper-rust-macos-arm64-
+          restore-keys: widget-helper-rust-macos-arm64-
+          lookup-only: true
+          fail-on-cache-miss: false
+      - uses: actions/cache/restore@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: /Users/runner/work/AyuGramDesktop/AyuGramDesktop/widget-helper-cache
+          key: widget-helper-rust-macos-x86_64-
+          restore-keys: widget-helper-rust-macos-x86_64-
+          lookup-only: true
+          fail-on-cache-miss: false
 
   windows:
     name: Windows caches
@@ -86,3 +102,11 @@ jobs:
           restore-keys: ccache-windows-x64-release-
           lookup-only: true
           fail-on-cache-miss: true
+      - uses: actions/cache/restore@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: ${{ env.TBUILD }}\widget-helper-cache
+          key: widget-helper-rust-windows-x64-
+          restore-keys: widget-helper-rust-windows-x64-
+          lookup-only: true
+          fail-on-cache-miss: false

@@ -181,9 +181,9 @@ jobs:
             ThirdParty
           key: macos-universal-release-${{ steps.toolchain.outputs.id }}-${{ hashFiles('AyuGramDesktop/Telegram/build/prepare/**', 'AyuGramDesktop/Telegram/build/qt_version.py') }}
           lookup-only: true
-      - name: Disable sparse checkout
+      - name: Clear sparse checkout
         if: steps.libraries-lookup.outputs.cache-hit != 'true'
-        run: git -C AyuGramDesktop sparse-checkout disable
+        run: rm -rf AyuGramDesktop
       - uses: actions/checkout@v7
         if: steps.libraries-lookup.outputs.cache-hit != 'true'
         with:
@@ -208,6 +208,7 @@ jobs:
         env:
           CCACHE_DISABLE: '1'
         run: |
+          test -f AyuGramDesktop/Telegram/build/build_mac.py || { ls -la AyuGramDesktop/Telegram/build; exit 1; }
           ./AyuGramDesktop/Telegram/build/prepare/mac.sh silent qt-release-only
           find Libraries '(' '(' ! '(' -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -name 'macos_toolchain.json' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/src/wallet_engine/*' -o '(' '(' -path '*/tlottie/*' -o -path '*/wallet-engine/*' -o -path '*/tinyasr/*' -o -path '*/tinylid/*' ')' ! -path '*/target/*' ')' -o -perm +111 ')' -type f ')' -o '(' -empty ! -path '*/tlottie/*' ! -path '*/wallet-engine/*' ! -path '*/tinyasr/*' ! -path '*/tinylid/*' ')' ')' -delete
       - name: Save libraries cache
@@ -282,6 +283,7 @@ jobs:
           # spends the compile cache budget on objects nothing reads again.
           CCACHE_DISABLE: '1'
         run: |
+          test -f AyuGramDesktop/Telegram/build/build_mac.py || { ls -la AyuGramDesktop/Telegram/build; exit 1; }
           ./AyuGramDesktop/Telegram/build/prepare/mac.sh silent qt-release-only
           # Upstream's canary strip: the generated wallet engine binding is
           # compiled by the application, and tdesktop_rust rebuilds from the

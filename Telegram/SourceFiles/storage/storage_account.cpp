@@ -1340,6 +1340,17 @@ void Account::unregisterDraftSource(
 	}
 }
 
+const void *Account::draftSourceOwner(
+		not_null<History*> history,
+		Data::DraftKey key) const {
+	const auto i = _draftSources.find(history);
+	if (i == _draftSources.end()) {
+		return nullptr;
+	}
+	const auto j = i->second.find(key);
+	return (j != i->second.end()) ? j->second.owner : nullptr;
+}
+
 void Account::writeDrafts(not_null<History*> history) {
 	const auto peerId = history->peer->id;
 	const auto &map = history->draftsMap();
@@ -4018,6 +4029,22 @@ std::optional<bool> Account::readPrefImpl<bool>(std::string_view key) {
 template <>
 void Account::writePrefImpl<bool>(std::string_view key, bool value) {
 	writePrefGeneric(key, value ? "\x1"_q : QByteArray());
+}
+
+template <>
+std::optional<int> Account::readPrefImpl<int>(std::string_view key) {
+	if (const auto data = readPrefGeneric(key)) {
+		auto ok = false;
+		if (const auto result = data->toInt(&ok); ok) {
+			return result;
+		}
+	}
+	return {};
+}
+
+template <>
+void Account::writePrefImpl<int>(std::string_view key, int value) {
+	writePrefGeneric(key, QByteArray::number(value));
 }
 
 template <>

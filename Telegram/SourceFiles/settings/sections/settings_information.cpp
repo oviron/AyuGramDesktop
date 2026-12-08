@@ -37,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_account.h"
 #include "main/main_domain.h"
 #include "main/main_session.h"
+#include "main/main_session_settings.h"
 #include "menu/menu_mark_as_read.h"
 #include "mtproto/mtproto_dc_options.h"
 #include "settings/business/settings_chatbots.h"
@@ -58,23 +59,24 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/wrap/vertical_layout.h"
 #include "ui/wrap/vertical_layout_reorder.h"
 #include "ui/delayed_activation.h"
-#include "ui/new_badges.h"
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
 #include "ui/unread_badge_paint.h"
 #include "ui/vertical_list.h"
+#include "window/notifications_manager.h"
 #include "window/window_controller.h"
 #include "window/window_logout_box.h"
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
 
 #include "styles/style_chat.h" // popupMenuExpandedSeparator
+#include "styles/style_dialogs.h"
 #include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
 #include "styles/style_window.h"
 
-#include <QtGui/QGuiApplication>
 #include <QtCore/QBuffer>
+#include <QtGui/QGuiApplication>
 
 // AyuGram includes
 #include "ayu/ui/ayu_userpic.h"
@@ -193,6 +195,20 @@ ComposedBadge::ComposedBadge(
 		}
 	}, lifetime());
 
+	const auto mute = Ui::CreateChild<Ui::RpWidget>(this);
+	mute->resize(st::settingsAccountNotificationsMuted.size());
+	mute->setAttribute(Qt::WA_TransparentForMouseEvents);
+	mute->paintOn([=](QPainter &p) {
+		st::settingsAccountNotificationsMuted.paintInCenter(p, mute->rect());
+	});
+	auto showMute = rpl::single(rpl::empty) | rpl::then(
+		Core::App().unreadBadgeChanges()
+	) | rpl::map([=] {
+		const auto &app = Core::App();
+		const auto &notifications = app.notifications();
+		return !notifications.accountSelected(session)
+			&& notifications.otherAccountSelected(session);
+	});
 	auto textWidth = _text.value() | rpl::map([=] {
 		return button->fullTextWidth();
 	});
@@ -204,12 +220,14 @@ ComposedBadge::ComposedBadge(
 		_exteraWidth.events_starting_with(_exteraBadge.widget()
 			? _exteraBadge.widget()->width()
 			: 0),
+		std::move(showMute),
 		std::move(textWidth),
 		button->sizeValue()
 	) | rpl::on_next([=](
 			int unreadWidth,
 			int premiumWidth,
 			int exteraWidth,
+			bool showMute,
 			int textWidth,
 			const QSize &buttonSize) {
 		const auto &st = button->st();
@@ -220,11 +238,12 @@ ComposedBadge::ComposedBadge(
 		const auto exteraGap = exteraWidth
 			? st::infoVerifiedCheckPosition.x()
 			: 0;
+		const auto badgesWidth = premiumWidth + exteraGap + exteraWidth;
+		const auto muteLeft = badgesWidth + (badgesWidth ? skip : 0);
 		const auto minWidth = unreadWidth
-			+ premiumWidth
-			+ exteraGap
-			+ exteraWidth
-			+ skip;
+			+ (showMute ? muteLeft : badgesWidth)
+			+ skip
+			+ (showMute ? mute->width() : 0);
 		const auto maxTextWidth = buttonSize.width()
 			- minWidth
 			- st.padding.right();
@@ -235,6 +254,8 @@ ComposedBadge::ComposedBadge(
 			buttonSize.width() - st.padding.right() - finalTextRight,
 			buttonSize.height());
 
+		mute->setVisible(showMute);
+		mute->moveToLeft(muteLeft, (height() - mute->height()) / 2);
 		_badge.move(
 			0,
 			st.padding.top(),
@@ -540,10 +561,9 @@ void SetupChatAutomation(
 	});
 
 	const auto &st = st::settingsButton;
-	auto title = tr::lng_settings_chat_automation_label();
 	const auto button = AddButtonWithLabel(
 		container,
-		rpl::duplicate(title),
+		tr::lng_settings_chat_automation_label(),
 		std::move(label),
 		st,
 		{ &st::settingsIconChatAutomation });
@@ -551,8 +571,6 @@ void SetupChatAutomation(
 	button->setClickedCallback([=] {
 		controller->showSettings(Settings::ChatbotsId());
 	});
-
-	Ui::NewBadge::AddAfterButtonText(button, std::move(title), st);
 
 	if (targets) {
 		targets->chatAutomation = button;
@@ -905,7 +923,7 @@ void SetupAccountsWrap(
 
 	state->userpic.paintRequest(
 	) | rpl::on_next([=] {
-		auto p = Painter(&state->userpic);
+		auto p = QPainter(&state->userpic);
 		const auto size = st::mainMenuAccountSize;
 		const auto line = st::mainMenuAccountLine;
 		const auto skip = 2 * line + st::lineWidth;
@@ -934,8 +952,10 @@ void SetupAccountsWrap(
 		}
 	}, raw->lifetime());
 
-	Ui::SetupButtonContextMenu(raw, &st::popupMenuExpandedSeparator, [=](
-			not_null<Ui::PopupMenu*> menu) {
+	Ui::SetupButtonContextMenu(
+		raw,
+		&st::popupMenuExpandedSeparator,
+		[=](not_null<Ui::PopupMenu*> menu) {
 		const auto isActive = session == &window->session();
 		const auto addAction = Ui::Menu::CreateAddActionCallback(menu);
 		if (!isActive) {
@@ -945,6 +965,20 @@ void SetupAccountsWrap(
 			}, &st::menuIconNewWindow);
 			Window::AddSeparatorAndShiftUp(addAction);
 		}
+
+		auto &notifications = Core::App().notifications();
+		const auto enabled = notifications.accountSelected(session);
+		const auto label = (!enabled
+			? tr::lng_enable_notifications_from_tray
+			: notifications.otherAccountSelected(session)
+			? tr::lng_disable_notifications_from_tray
+			: tr::lng_settings_switch_notify_active_only)(tr::now);
+		addAction(
+			label,
+			crl::guard(session, [=] {
+				Core::App().notifications().selectAccounts(session, !enabled);
+			}),
+			enabled ? &st::menuIconMute : &st::menuIconUnmute);
 
 		addAction(tr::lng_profile_copy_phone(tr::now), [=] {
 			Info::Profile::CopyPhoneToClipboard(
@@ -1569,7 +1603,7 @@ not_null<Ui::RpWidget*> CreateUnread(
 
 	state->widget.paintRequest(
 	) | rpl::on_next([=] {
-		auto p = Painter(&state->widget);
+		auto p = QPainter(&state->widget);
 		Ui::PaintUnreadBadge(
 			p,
 			state->string,

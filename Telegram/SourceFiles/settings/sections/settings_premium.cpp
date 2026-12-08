@@ -56,7 +56,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/abstract_button.h"
 #include "ui/basic_click_handlers.h"
 #include "ui/new_badges.h"
-#include "ui/painter.h"
 #include "ui/power_saving.h"
 #include "ui/vertical_list.h"
 #include "window/window_controller.h"
@@ -72,9 +71,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_settings_premium.h"
 #include "styles/style_widgets.h"
 
+#include <QtGui/QPainter>
+
 // AyuGram includes
 #include "ayu/ayu_settings.h"
-
 
 namespace Settings {
 namespace {
@@ -485,7 +485,6 @@ using Order = std::vector<QString>;
 				tr::lng_premium_summary_subtitle_ai_compose(),
 				tr::lng_premium_summary_about_ai_compose(),
 				PremiumFeature::AiCompose,
-				true,
 			},
 		},
 		{
@@ -495,7 +494,6 @@ using Order = std::vector<QString>;
 				tr::lng_premium_summary_subtitle_rich_formatting(),
 				tr::lng_premium_summary_about_rich_formatting(),
 				PremiumFeature::RichFormatting,
-				true,
 			},
 		},
 	};
@@ -874,7 +872,7 @@ TopBarWithSticker::TopBarWithSticker(
 
 	_smallTop.widget->paintRequest(
 	) | rpl::on_next([=] {
-		Painter p(_smallTop.widget);
+		auto p = QPainter(_smallTop.widget);
 
 		p.setOpacity(_smallTop.animation.value(_smallTop.shown ? 1. : 0.));
 		TopBarAbstract::paintEdges(p);

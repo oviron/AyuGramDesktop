@@ -64,7 +64,7 @@ bool RoundPainter::fillFrame(const QSize &size) {
 			_frame.fill(Qt::transparent);
 
 			auto p = QPainter(&_frame);
-			PainterHighQualityEnabler hq(p);
+			auto hq = PainterHighQualityEnabler(p);
 			p.drawImage(frameInner(), frame);
 			return true;
 		}
@@ -73,7 +73,7 @@ bool RoundPainter::fillFrame(const QSize &size) {
 		_frame.fill(Qt::transparent);
 
 		auto p = QPainter(&_frame);
-		PainterHighQualityEnabler hq(p);
+		auto hq = PainterHighQualityEnabler(p);
 		p.setPen(Qt::NoPen);
 		p.setBrush(st::imageBg);
 		p.drawEllipse(frameInner());
@@ -220,7 +220,7 @@ void Float::prepareShadow() {
 	shadow.setDevicePixelRatio(ratio);
 	{
 		auto p = QPainter(&shadow);
-		PainterHighQualityEnabler hq(p);
+		auto hq = PainterHighQualityEnabler(p);
 		p.setPen(Qt::NoPen);
 		p.setBrush(st::shadowFg);
 		auto extend = 2 * st::lineWidth;
@@ -264,7 +264,7 @@ void Float::paintEvent(QPaintEvent *e) {
 		auto len = -int(base::SafeRound(arc::kFullLength * progress));
 		auto stepInside = st::radialLine / 2;
 		{
-			PainterHighQualityEnabler hq(p);
+			auto hq = PainterHighQualityEnabler(p);
 			p.drawArc(inner.marginsRemoved(QMargins(stepInside, stepInside, stepInside, stepInside)), from, len);
 		}
 
@@ -401,7 +401,7 @@ void FloatController::checkCurrent() {
 	if (const auto item = audio->session().data().message(fullId)) {
 		if (const auto media = item->media()) {
 			if (const auto document = media->document()) {
-				if (document->isVideoMessage()) {
+				if (document->isVideoMessage() && !media->ttlSeconds()) {
 					create(item);
 				}
 			}
@@ -596,7 +596,7 @@ void FloatController::updateColumnCorner(QPoint center) {
 	Expects(!_items.empty());
 
 	auto size = _items.back()->widget->size();
-	auto min = INT_MAX;
+	auto min = std::numeric_limits<int>::max();
 	auto column = Core::App().settings().floatPlayerColumn();
 	auto corner = Core::App().settings().floatPlayerCorner();
 	auto checkSection = [&](

@@ -253,7 +253,7 @@ void FillWaveform(VoiceData *roundData) {
 }
 
 void PaintWaveform(
-		Painter &p,
+		QPainter &p,
 		const PaintContext &context,
 		const VoiceData *voiceData,
 		int availableWidth,
@@ -411,36 +411,11 @@ Document::Document(
 	const auto media = _parent->data()->media();
 	if ((_data->isVoiceMessage() || isRound)
 		&& media
-		&& media->ttlSeconds()) {
-		const auto fullId = _realParent->fullId();
-		if (_parent->delegate()->elementContext() == Context::TTLViewer) {
-			_drawTtl = CreateTtlPaintCallback(
-				TTLVoiceStops(fullId),
-				[=] { repaint(); });
-		} else if (!_parent->data()->out()) {
-			const auto &data = &_parent->data()->history()->owner();
-			setDocumentLinks(_data, realParent, [=] {
-				const auto &settings = AyuSettings::getInstance();
-				if (!settings.saveDeletedMessages()) {
-					_openl = nullptr;
-				}
-
-				auto lifetime = std::make_shared<rpl::lifetime>();
-				TTLVoiceStops(fullId) | rpl::on_next([=]() mutable {
-					if (lifetime) {
-						base::take(lifetime)->destroy();
-					}
-					if (const auto item = data->message(fullId)) {
-						// Destroys this.
-						item->clearMediaAsExpired();
-					}
-				}, *lifetime);
-
-				return false;
-			});
-		} else {
-			setDocumentLinks(_data, realParent);
-		}
+		&& media->ttlSeconds()
+		&& (_parent->delegate()->elementContext() == Context::TTLViewer)) {
+		_drawTtl = CreateTtlPaintCallback(
+			TTLVoiceStops(_realParent->fullId()),
+			[=] { repaint(); });
 	} else {
 		setDocumentLinks(_data, realParent);
 	}
@@ -744,12 +719,12 @@ QSize Document::countCurrentSize(int newWidth) {
 	return { newWidth, newHeight };
 }
 
-void Document::draw(Painter &p, const PaintContext &context) const {
+void Document::draw(QPainter &p, const PaintContext &context) const {
 	draw(p, context, width(), LayoutMode::Full, adjustedBubbleRounding());
 }
 
 void Document::draw(
-		Painter &p,
+		QPainter &p,
 		const PaintContext &context,
 		int width,
 		LayoutMode mode,
@@ -814,7 +789,7 @@ void Document::draw(
 			p.setOpacity(backOpacity * p.opacity());
 
 			{
-				PainterHighQualityEnabler hq(p);
+				auto hq = PainterHighQualityEnabler(p);
 				p.drawEllipse(inner);
 			}
 
@@ -848,7 +823,13 @@ void Document::draw(
 			bool over = ClickHandler::showAsActive(lnk);
 			p.setFont(over ? st::semiboldFont->underline() : st::semiboldFont);
 			p.setPen(stm->msgFileThumbLinkFg);
-			p.drawTextLeft(nameleft, linktop, width, thumbed->link, thumbed->linkw);
+			Ui::DrawTextLeft(
+				p,
+				nameleft,
+				linktop,
+				width,
+				thumbed->link,
+				thumbed->linkw);
 		}
 	} else {
 		p.setPen(Qt::NoPen);
@@ -862,13 +843,16 @@ void Document::draw(
 			paintPlaybackBlobs(p, context, inner);
 		}
 
+		const auto selectionOverlay = context.selected()
+			? &context.textPalette->selectOverlay
+			: nullptr;
 		const auto coverDrawn = _data->isSongWithCover()
 			&& DrawThumbnailAsSongCover(
 				p,
 				context.st->songCoverOverlayFg(),
 				_dataMedia,
 				inner,
-				context.selected());
+				selectionOverlay);
 		if (!coverDrawn) {
 			if (_transcribedRound) {
 				if (const auto voice = Get<HistoryDocumentVoice>()) {
@@ -881,7 +865,7 @@ void Document::draw(
 								st::transparent,
 								_dataMedia,
 								inner,
-								context.selected());
+								selectionOverlay);
 						}
 					}
 				}
@@ -1105,7 +1089,7 @@ void Document::draw(
 	auto statusText = voiceStatusOverride.isEmpty() ? _statusText : voiceStatusOverride;
 	p.setFont(st::normalFont);
 	p.setPen(stm->mediaFg);
-	p.drawTextLeft(nameleft, statustop, width, statusText);
+	Ui::DrawTextLeft(p, nameleft, statustop, width, statusText);
 
 	if (_realParent->isUnreadMedia() && !mediaEditor) {
 		auto w = st::normalFont->width(statusText);
@@ -1114,7 +1098,7 @@ void Document::draw(
 			p.setBrush(stm->msgFileBg);
 
 			{
-				PainterHighQualityEnabler hq(p);
+				auto hq = PainterHighQualityEnabler(p);
 				p.drawEllipse(style::rtlrect(nameleft + w + st::mediaUnreadSkip, statustop + st::mediaUnreadTop, st::mediaUnreadSize, st::mediaUnreadSize, width));
 			}
 		}
@@ -1137,8 +1121,8 @@ void Document::draw(
 			.position = { st::msgPadding.left(), bottom },
 			.availableWidth = captionw,
 			.clip = context.clip,
-			.palette = &p.textPalette(),
-			.paused = p.inactive(),
+			.palette = context.textPalette,
+			.paused = context.paused,
 			.selection = selection,
 			.highlight = range.empty() ? nullptr : &highlight,
 		});
@@ -1155,7 +1139,7 @@ void Document::draw(
 	}
 	if (captioned) {
 		p.setPen(stm->historyTextFg);
-		_parent->prepareCustomEmojiPaint(p, context, captioned->caption);
+		_parent->prepareCustomEmojiPaint(captioned->caption);
 
 		auto highlightRequest = context.computeHighlightCache();
 		captioned->caption.draw(p, {
@@ -1276,14 +1260,15 @@ void Document::ensureDataMediaCreated() const {
 }
 
 bool Document::downloadInCorner() const {
-	return _data->isAudioFile()
+	return !_hideCornerDownload
+		&& _data->isAudioFile()
 		&& _realParent->allowsMediaDownloadControls()
 		&& _data->canBeStreamed()
 		&& !_data->inappPlaybackFailed();
 }
 
 void Document::drawCornerDownload(
-		Painter &p,
+		QPainter &p,
 		const PaintContext &context,
 		LayoutMode mode) const {
 	if (dataLoaded()
@@ -1311,7 +1296,7 @@ void Document::drawCornerDownload(
 	}
 	p.setBrush(stm->msgFileBg);
 	{
-		PainterHighQualityEnabler hq(p);
+		auto hq = PainterHighQualityEnabler(p);
 		p.drawEllipse(inner);
 	}
 	const auto &icon = _data->loading()
@@ -1910,7 +1895,7 @@ QSize Document::sizeForGrouping(int width) const {
 }
 
 void Document::drawGrouped(
-		Painter &p,
+		QPainter &p,
 		const PaintContext &context,
 		const QRect &geometry,
 		RectParts sides,
@@ -1957,7 +1942,7 @@ TextState Document::getStateGrouped(
 }
 
 void Document::paintPlaybackBlobs(
-		Painter &p,
+		QPainter &p,
 		const PaintContext &context,
 		QRect inner) const {
 	if (anim::Disabled() || _drawTtl) {
@@ -2163,11 +2148,11 @@ void Document::TooltipFilename::updateTooltipForState(
 }
 
 bool DrawThumbnailAsSongCover(
-		Painter &p,
+		QPainter &p,
 		const style::color &colored,
 		const std::shared_ptr<Data::DocumentMedia> &dataMedia,
 		const QRect &rect,
-		bool selected) {
+		const style::color *selectionOverlay) {
 	if (!dataMedia) {
 		return false;
 	}
@@ -2189,10 +2174,10 @@ bool DrawThumbnailAsSongCover(
 	} else {
 		return false;
 	}
-	if (selected) {
+	if (selectionOverlay) {
 		auto selectedCover = Images::Colored(
 			cover.toImage(),
-			p.textPalette().selectOverlay);
+			*selectionOverlay);
 		cover = QPixmap::fromImage(
 			std::move(selectedCover),
 			Qt::ColorOnly);
@@ -2206,12 +2191,9 @@ rpl::producer<> TTLVoiceStops(FullMsgId fullId) {
 	return rpl::merge(
 		::Media::Player::instance()->updatedNotifier(
 		) | rpl::filter([=](::Media::Player::TrackState state) {
-			using State = ::Media::Player::State;
-			const auto badState = state.state == State::Stopped
-				|| state.state == State::StoppedAtEnd
-				|| state.state == State::StoppedAtError
-				|| state.state == State::StoppedAtStart;
-			return (state.id.contextId() != fullId) && !badState;
+			return (state.id.contextId() != fullId)
+				&& !::Media::Player::IsStoppedOrStopping(state.state)
+				&& !::Media::Player::IsPausedOrPausing(state.state);
 		}) | rpl::to_empty,
 		::Media::Player::instance()->tracksFinished(
 		) | rpl::filter([=](AudioMsgId::Type type) {

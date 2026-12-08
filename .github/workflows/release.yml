@@ -210,7 +210,7 @@ jobs:
         run: |
           test -f AyuGramDesktop/Telegram/build/build_mac.py || { ls -la AyuGramDesktop/Telegram/build; exit 1; }
           ./AyuGramDesktop/Telegram/build/prepare/mac.sh silent qt-release-only
-          find Libraries '(' '(' ! '(' -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -name 'macos_toolchain.json' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/src/wallet_engine/*' -o '(' '(' -path '*/tlottie/*' -o -path '*/wallet-engine/*' -o -path '*/tinyasr/*' -o -path '*/tinylid/*' ')' ! -path '*/target/*' ')' -o -perm +111 ')' -type f ')' -o '(' -empty ! -path '*/tlottie/*' ! -path '*/wallet-engine/*' ! -path '*/tinyasr/*' ! -path '*/tinylid/*' ')' ')' -delete
+          find Libraries '(' '(' ! '(' -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -name 'macos_toolchain.json' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/src/wallet_engine/*' -o '(' '(' -path '*/tlottie/*' -o -path '*/wallet-engine/*' -o -path '*/tinyasr/*' -o -path '*/tinylid/*' -o -path '*/tmath/*' -o -path '*/tmarkdown/*' ')' ! -path '*/target/*' ')' -o -perm +111 ')' -type f ')' -o '(' -empty ! -path '*/tlottie/*' ! -path '*/wallet-engine/*' ! -path '*/tinyasr/*' ! -path '*/tinylid/*' ! -path '*/tmath/*' ! -path '*/tmarkdown/*' ')' ')' -delete
       - name: Save libraries cache
         if: steps.libraries-lookup.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
@@ -287,8 +287,8 @@ jobs:
           ./AyuGramDesktop/Telegram/build/prepare/mac.sh silent qt-release-only
           # Upstream's canary strip: the generated wallet engine binding is
           # compiled by the application, and tdesktop_rust rebuilds from the
-          # tlottie, wallet-engine, tinyasr and tinylid sources.
-          find Libraries '(' '(' ! '(' -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -name 'macos_toolchain.json' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/src/wallet_engine/*' -o '(' '(' -path '*/tlottie/*' -o -path '*/wallet-engine/*' -o -path '*/tinyasr/*' -o -path '*/tinylid/*' ')' ! -path '*/target/*' ')' -o -perm +111 ')' -type f ')' -o '(' -empty ! -path '*/tlottie/*' ! -path '*/wallet-engine/*' ! -path '*/tinyasr/*' ! -path '*/tinylid/*' ')' ')' -delete
+          # tlottie, wallet-engine, tinyasr, tinylid, tmath and tmarkdown sources.
+          find Libraries '(' '(' ! '(' -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -name 'macos_toolchain.json' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/src/wallet_engine/*' -o '(' '(' -path '*/tlottie/*' -o -path '*/wallet-engine/*' -o -path '*/tinyasr/*' -o -path '*/tinylid/*' -o -path '*/tmath/*' -o -path '*/tmarkdown/*' ')' ! -path '*/target/*' ')' -o -perm +111 ')' -type f ')' -o '(' -empty ! -path '*/tlottie/*' ! -path '*/wallet-engine/*' ! -path '*/tinyasr/*' ! -path '*/tinylid/*' ! -path '*/tmath/*' ! -path '*/tmarkdown/*' ')' ')' -delete
       - name: Save libraries cache
         if: steps.libraries-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
@@ -717,8 +717,8 @@ jobs:
         run: |
           # Upstream's canary strip: the generated wallet engine binding is
           # compiled by the application, and tdesktop_rust rebuilds from the
-          # tlottie, wallet-engine, tinyasr and tinylid sources.
-          find "$TBUILD/Libraries/win64" '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' -o '(' '(' -path '*/tlottie/*' -o -path '*/wallet-engine/*' -o -path '*/tinyasr/*' -o -path '*/tinylid/*' ')' ! -path '*/target/*' ')' ')' -type f ')' -o '(' -empty ! -path '*/tlottie/*' ! -path '*/wallet-engine/*' ! -path '*/tinyasr/*' ! -path '*/tinylid/*' ')' ')' -delete
+          # tlottie, wallet-engine, tinyasr, tinylid, tmath and tmarkdown sources.
+          find "$TBUILD/Libraries/win64" '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' -o '(' '(' -path '*/tlottie/*' -o -path '*/wallet-engine/*' -o -path '*/tinyasr/*' -o -path '*/tinylid/*' -o -path '*/tmath/*' -o -path '*/tmarkdown/*' ')' ! -path '*/target/*' ')' ')' -type f ')' -o '(' -empty ! -path '*/tlottie/*' ! -path '*/wallet-engine/*' ! -path '*/tinyasr/*' ! -path '*/tinylid/*' ! -path '*/tmath/*' ! -path '*/tmarkdown/*' ')' ')' -delete
           # The disk is what a from-source build runs into, and
           # the step summary needs a login to read.
           df -h

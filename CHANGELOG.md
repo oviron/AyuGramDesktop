@@ -1,5 +1,18 @@
 # Changelog
 
+## 7.5.2 - 2026-12-08
+
+- Updated the application base to Telegram Desktop 7.5.2 (through 7.5.1)
+  ahead of an AyuGram release of it: News channels chosen by folders, hiding
+  channels from For You, automatic translation of For You posts, News in a
+  separate window, a volume slider in the call audio menu, formulas painted
+  with `tmath` and Markdown parsed with `tmarkdown` instead of MicroTeX and
+  cmark-gfm, and many crash fixes.
+- `lib_ui` drops the custom `Painter` class; AyuGram's own painting code now
+  uses `QPainter` and the `Ui::DrawTextLeft` / `Ui::DrawPixmapLeft` helpers.
+- `lib_ui` comes from this fork's copy of AyuGram's branch with Telegram
+  Desktop 7.5.2 (`de9212a`) merged in; `codegen` and `lib_tl` did not move.
+
 ## 7.5.0 - 2026-12-04
 
 - Updated the application base to Telegram Desktop 7.5.0 ahead of an AyuGram

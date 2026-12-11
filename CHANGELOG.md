@@ -1,5 +1,20 @@
 # Changelog
 
+## 7.5.3 - 2026-12-11
+
+- Updated the application base to Telegram Desktop 7.5.3 ahead of an AyuGram
+  release of it: crafting a gift bought on-chain straight from the craft list,
+  voice messages recorded without the muted start and fades, AV1 video in
+  calls, animated stickers on the macOS Touch Bar, stricter image and SVG
+  decoding, Mini App write access sent only when allowed, and many crash
+  fixes. It includes this fork's fix for a streaming player or audio track
+  used after an update handler destroys it, now taken by Telegram Desktop.
+- The AyuGram updater keeps checking for updates over HTTP only; Telegram
+  Desktop's new switch to MTProto for MTProto-only proxies does not apply.
+- `lib_ui` comes from this fork's copy of AyuGram's branch with Telegram
+  Desktop 7.5.3 (`947266b`) merged in; `codegen` and `lib_tl` did not move.
+- 7.5.2 was not published: its macOS build could not get a runner.
+
 ## 7.5.2 - 2026-12-08
 
 - Updated the application base to Telegram Desktop 7.5.2 (through 7.5.1)

@@ -3261,6 +3261,8 @@ if (WIN32)
         )
         # The loader reads the subsystem version as the minimal Windows.
         target_link_options(Telegram PRIVATE /SUBSYSTEM:WINDOWS,6.01)
+        # AyuGram: static Qt Network's DNS lookup imports Dnsapi, absent from the baseline list.
+        target_link_libraries(Telegram PRIVATE Dnsapi)
     endif()
 
     target_link_options(Telegram PRIVATE /PDBPAGESIZE:8192)
@@ -3273,7 +3275,7 @@ elseif (APPLE)
     target_link_frameworks_weak(Telegram PRIVATE UserNotifications)
 
     set(icons_path ${CMAKE_CURRENT_SOURCE_DIR}/Telegram/Images.xcassets)
-    if (CMAKE_GENERATOR STREQUAL Xcode)
+    if (CMAKE_GENERATOR STREQUAL Xcode AND XCODE_VERSION VERSION_GREATER_EQUAL 26)
         set(ayugram_icons
             Default
             Alt

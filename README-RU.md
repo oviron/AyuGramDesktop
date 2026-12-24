@@ -1,5 +1,20 @@
 # AyuGram
 
+Этот maintenance-форк собирается поверх релизов AyuGram с исправлениями из
+[журнала изменений](CHANGELOG.md). Он не добавляет функций или личного
+брендинга, сохраняет авторство upstream и предлагает исправления основному
+проекту. Эти сборки не являются официальными релизами upstream.
+
+Релизные артефакты собираются GitHub Actions из помеченного tag исходного кода,
+автоматическое обновление отключено. Подробности описаны в
+[руководстве](docs/releasing.md).
+
+Технические сборки для macOS и Windows доступны в
+[Releases этого форка](https://github.com/oviron/AyuGramDesktop/releases). Они
+не подписаны сертификатом издателя и не нотарифицированы; перед установкой
+проверьте `SHA256SUMS.txt`. Команды пакетных менеджеров ниже относятся к upstream
+или сторонним сопровождающим.
+
 ![AyuGram Лого](.github/AyuGram.png) ![AyuChan](.github/AyuChan.png)
 
 [ [English](README.md)  | Русский ]
@@ -58,7 +73,7 @@ scoop install ayugram
 
 #### Сборка вручную
 
-Следуйте [официальному руководству](https://github.com/AyuGram/AyuGramDesktop/blob/dev/docs/building-win.md), если
+Следуйте [официальному руководству](https://github.com/AyuGram/AyuGramDesktop/blob/dev/docs/building-win-x64.md), если
 вы хотите собрать AyuGram сами.
 
 ### macOS

@@ -5,7 +5,6 @@ This document describes how you can contribute to AyuGram Desktop.
 **Table of Contents**
 
 * [What contributions are accepted](#what-contributions-are-accepted)
-* [What won't be accepted](#what-wont-be-accepted)
 * [Build instructions](#build-instructions)
 * [Pull upstream changes into your fork regularly](#pull-upstream-changes-into-your-fork-regularly)
 * [How to get your pull request accepted](#how-to-get-your-pull-request-accepted)
@@ -14,6 +13,7 @@ This document describes how you can contribute to AyuGram Desktop.
   * [Don't mix code changes with whitespace cleanup](#dont-mix-code-changes-with-whitespace-cleanup)
   * [Keep your code simple!](#keep-your-code-simple)
   * [Test your changes!](#test-your-changes)
+  * [Include a screenshot or video demonstration](#include-a-screenshot-or-video-demonstration)
   * [Write a good commit message](#write-a-good-commit-message)
 
 ## What contributions are accepted
@@ -22,13 +22,7 @@ We highly appreciate your contributions in the matter of fixing bugs and optimiz
 
 If you have a translations-related contribution, check out [our Crowdin][translate].
 
-## What won't be accepted
-
-The following pull requests will be closed:
-
-* **Fork base updates** — PRs updating the fork base to the latest Telegram Desktop. Upstream merges are handled by the maintainers.
-* **Complete slop PRs** — low-effort or AI-generated slop with walls of text in the PR body, massive unfocused changes, or PRs that change branding.
-* **Automated bulk PRs** — PRs automatically created in bulk by bots or AI agents.
+Highly appreciated feature implementations from [Android app][android_repo].
 
 ## Build instructions
 
@@ -36,6 +30,8 @@ See [folder with instructions][build_instructions] for details on the various bu
 environments.
 
 ## Pull upstream changes into your fork regularly
+
+Telegram Desktop is advancing quickly. It is therefore critical that you pull upstream changes into your fork on a regular basis. Nothing is worse than putting in a days of hard work into a pull request only to have it rejected because it has diverged too far from upstream.
 
 To pull in upstream changes:
 
@@ -97,7 +93,11 @@ Furthermore, the pixel shortage is over. We want to see:
 
 ### Test your changes!
 
-Before you submit a pull request, please test your changes. Verify that AyuGram Desktop still works and your changes don't cause other issue or crashes.
+Before you submit a pull request, please test your changes. Verify that Telegram Desktop still works and your changes don't cause other issue or crashes.
+
+### Include a screenshot or video demonstration
+
+If your pull request changes anything visible in the application (interface, behavior, rendering), include a screenshot or a video demonstration of the change in the pull request description. Pull requests without any screenshot or video demonstration are automatically marked with the `waiting for answer` label and a bot comment asking for the missing demonstration.
 
 ### Write a good commit message
 
@@ -108,9 +108,12 @@ Before you submit a pull request, please test your changes. Verify that AyuGram 
   For example: `Fix #545`
 
 [//]: # (LINKS)
+[telegram]: https://telegram.org/
 [help_fork_repo]: https://help.github.com/articles/fork-a-repo/
+[help_change_commit_message]: https://help.github.com/articles/changing-a-commit-message/
 [commit_message]: http://tbaggery.com/2008/04/19/a-note-about-git-commit-messages.html
 [pr]: https://github.com/AyuGram/AyuGramDesktop/compare
 [build_instructions]: https://github.com/AyuGram/AyuGramDesktop/blob/dev/docs
 [closing-issues-via-commit-messages]: https://help.github.com/articles/closing-issues-via-commit-messages/
 [translate]: https://crowdin.com/project/ayugram
+[android_repo]: https://github.com/AyuGram/AyuGram4A

@@ -316,7 +316,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ github.workspace }}/widget-helper-cache
-          key: widget-helper-rust-macos-${{ matrix.architecture }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('AyuGramDesktop/Telegram/ThirdParty/twidget/rust/**', 'AyuGramDesktop/Telegram/ThirdParty/widget-sandbox/packages/rust/**', 'AyuGramDesktop/Telegram/ThirdParty/nova-safe/**', 'AyuGramDesktop/Telegram/cmake/build_widget_helper_rust.cmake', 'AyuGramDesktop/Telegram/cmake/lib_widget_helper_rust.cmake', 'AyuGramDesktop/Telegram/build/prepare/**') }}
+          key: widget-helper-rust-macos-${{ matrix.architecture }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('AyuGramDesktop/Telegram/ThirdParty/twidget/rust/**', 'AyuGramDesktop/Telegram/ThirdParty/widget-sandbox/packages/rust/**', 'AyuGramDesktop/Telegram/ThirdParty/nova-safe/**', 'AyuGramDesktop/Telegram/ThirdParty/libprisma/**', 'AyuGramDesktop/Telegram/cmake/build_widget_helper_rust.cmake', 'AyuGramDesktop/Telegram/cmake/lib_widget_helper_rust.cmake', 'AyuGramDesktop/Telegram/build/prepare/**') }}
       - name: Restore compiler cache
         id: compiler-cache
         uses: actions/cache/restore@v6
@@ -754,7 +754,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.TBUILD }}\widget-helper-cache
-          key: widget-helper-rust-windows-x64-${{ steps.toolchain.outputs.key }}-${{ hashFiles('TBuild/AyuGramDesktop/Telegram/ThirdParty/twidget/rust/**', 'TBuild/AyuGramDesktop/Telegram/ThirdParty/widget-sandbox/packages/rust/**', 'TBuild/AyuGramDesktop/Telegram/ThirdParty/nova-safe/**', 'TBuild/AyuGramDesktop/Telegram/cmake/build_widget_helper_rust.cmake', 'TBuild/AyuGramDesktop/Telegram/cmake/lib_widget_helper_rust.cmake', 'TBuild/AyuGramDesktop/Telegram/build/prepare/**') }}
+          key: widget-helper-rust-windows-x64-${{ steps.toolchain.outputs.key }}-${{ hashFiles('TBuild/AyuGramDesktop/Telegram/ThirdParty/twidget/rust/**', 'TBuild/AyuGramDesktop/Telegram/ThirdParty/widget-sandbox/packages/rust/**', 'TBuild/AyuGramDesktop/Telegram/ThirdParty/nova-safe/**', 'TBuild/AyuGramDesktop/Telegram/ThirdParty/libprisma/**', 'TBuild/AyuGramDesktop/Telegram/cmake/build_widget_helper_rust.cmake', 'TBuild/AyuGramDesktop/Telegram/cmake/lib_widget_helper_rust.cmake', 'TBuild/AyuGramDesktop/Telegram/build/prepare/**') }}
       - name: Restore compiler cache
         id: compiler-cache
         uses: actions/cache/restore@v6

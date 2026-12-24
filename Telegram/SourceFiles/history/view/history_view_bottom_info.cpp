@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/utils/telegram_helpers.h"
 #include "styles/style_ayu_icons.h"
 
+
 namespace HistoryView {
 namespace {
 
@@ -163,6 +164,7 @@ bool BottomInfo::isWide() const {
 		|| !_data.author.isEmpty()
 		|| !_views.isEmpty()
 		|| !_replies.isEmpty()
+		|| !_forwards.isEmpty()
 		|| _effect
 		|| _data.tonStake;
 }
@@ -178,7 +180,8 @@ TextState BottomInfo::textState(
 	}
 	const auto textWidth = _authorEditedDate.maxWidth();
 	auto withTicksWidth = textWidth;
-	if (!AyuFeatures::MessageShot::isTakingShot() && (_data.flags & (Data::Flag::OutLayout | Data::Flag::Sending))) {
+	if (!AyuFeatures::MessageShot::isTakingShot()
+		&& (_data.flags & (Data::Flag::OutLayout | Data::Flag::Sending))) {
 		withTicksWidth += st::historySendStateSpace;
 	}
 	if (!_views.isEmpty()) {
@@ -208,6 +211,33 @@ TextState BottomInfo::textState(
 					*_data.forwardsCount))
 				: QString();
 			result.customTooltipText = fullViews + fullForwards;
+		}
+	}
+	if (!_forwards.isEmpty()) {
+		const auto forwardsWidth = _forwards.maxWidth();
+		const auto right = width()
+			- withTicksWidth
+			- ((_data.flags & Data::Flag::Pinned) ? st::historyPinWidth : 0)
+			- (_views.isEmpty()
+				? 0
+				: (st::historyViewsSpace
+					+ st::historyViewsWidth
+					+ _views.maxWidth()))
+			- st::historyViewsSpace
+			- st::historyViewsWidth
+			- forwardsWidth;
+		const auto inForwards = QRect(
+			right,
+			0,
+			st::historyViewsWidth + forwardsWidth,
+			st::msgDateFont->height
+		).contains(position);
+		if (inForwards) {
+			result.customTooltip = true;
+			result.customTooltipText = tr::lng_forwards_tooltip(
+				tr::now,
+				lt_count_decimal,
+				*_data.forwardsCount);
 		}
 	}
 	const auto inTime = QRect(
@@ -286,7 +316,8 @@ void BottomInfo::paint(
 
 	auto right = position.x() + width();
 	const auto firstLineBottom = position.y() + st::msgDateFont->height;
-	if (!AyuFeatures::MessageShot::isTakingShot() && (_data.flags & Data::Flag::OutLayout)) {
+	if (!AyuFeatures::MessageShot::isTakingShot()
+		&& (_data.flags & Data::Flag::OutLayout)) {
 		const auto &icon = (_data.flags & Data::Flag::Sending)
 			? (inverted
 				? st->historySendingInvertedIcon()
@@ -378,6 +409,21 @@ void BottomInfo::paint(
 			firstLineBottom + st::historyViewsTop,
 			outer(right, icon));
 	}
+	if (!_forwards.isEmpty()) {
+		const auto forwardsWidth = _forwards.maxWidth();
+		right -= st::historyViewsSpace + forwardsWidth;
+		_forwards.drawLeft(p, right, position.y(), forwardsWidth, outerWidth);
+
+		const auto &icon = inverted
+			? st->historyForwardsInvertedIcon()
+			: stm->historyForwardsIcon;
+		right -= st::historyViewsWidth;
+		icon.paint(
+			p,
+			right,
+			firstLineBottom + st::ayuHistoryForwardsTop,
+			outer(right, icon));
+	}
 	if (!_replies.isEmpty()) {
 		const auto repliesWidth = _replies.maxWidth();
 		right -= st::historyViewsSpace + repliesWidth;
@@ -403,7 +449,8 @@ void BottomInfo::paint(
 			firstLineBottom + st::historyViewsTop,
 			outer(right, icon));
 	}
-	if (!AyuFeatures::MessageShot::isTakingShot() && (_data.flags & Data::Flag::Sending)
+	if (!AyuFeatures::MessageShot::isTakingShot()
+		&& (_data.flags & Data::Flag::Sending)
 		&& !(_data.flags & Data::Flag::OutLayout)) {
 		right -= st::historySendStateSpace;
 		const auto &icon = inverted
@@ -515,6 +562,7 @@ void BottomInfo::layout() {
 	layoutDateText();
 	layoutViewsText();
 	layoutRepliesText();
+	layoutForwardsText();
 	layoutEffectText();
 	initDimensions();
 }
@@ -541,7 +589,9 @@ void BottomInfo::layoutDateText() {
 			: _data.scheduleRepeatPeriod
 			? (SchedulePeriodText(_data.scheduleRepeatPeriod) + ' ')
 			: QString();
-		const auto author = settings.filterZalgo() ? filterZalgo(_data.author) : _data.author;
+		const auto author = settings.filterZalgo()
+			? filterZalgo(_data.author)
+			: _data.author;
 		const auto prefix = !author.isEmpty() ? u", "_q : QString();
 		const auto date = editedPrimary
 			? FormatEditedDate(_data.date, _data.editedDate)
@@ -600,35 +650,35 @@ void BottomInfo::layoutDateText() {
 		const auto editedIcon = !updated && !editedPrimary
 			&& (_data.flags & Data::Flag::Edited);
 
-		TextWithEntities edited;
+		auto edited = tr::marked();
 		if (updated) {
 			edited.append(tr::lng_ephemeral_updated(tr::now)).append(' ');
 		} else if (editedIcon) {
 			edited = Ui::Text::IconEmoji(&st::editedIcon);
 			edited.append(' ');
-		} else if (!editedPrimary && (_data.flags & Data::Flag::EstimateDate)) {
-			edited = TextWithEntities{ tr::lng_approximate(tr::now) + ' ' };
+		} else if (!editedPrimary
+			&& (_data.flags & Data::Flag::EstimateDate)) {
+			edited = tr::marked(tr::lng_approximate(tr::now) + ' ');
 		} else if (!editedPrimary && _data.scheduleRepeatPeriod) {
-			edited = TextWithEntities{ SchedulePeriodText(_data.scheduleRepeatPeriod) + ' ' };
+			edited = tr::marked(
+				SchedulePeriodText(_data.scheduleRepeatPeriod) + ' ');
 		}
 
-		TextWithEntities burnt;
+		auto burnt = tr::marked();
 		if (_data.flags & Data::Flag::AyuBurnt) {
 			burnt = Ui::Text::IconEmoji(&st::burntIcon);
-			if (!(_data.flags & Data::Flag::AyuDeleted) && edited.empty()) {
-				burnt.append(' ');
-			}
+			burnt.append(' ');
 		}
 
-		TextWithEntities deleted;
+		auto deleted = tr::marked();
 		if (_data.flags & Data::Flag::AyuDeleted) {
 			deleted = Ui::Text::IconEmoji(&st::deletedIcon);
-			if (edited.empty()) {
-				deleted.append(' ');
-			}
+			deleted.append(' ');
 		}
 
-		const auto author = settings.filterZalgo() ? filterZalgo(_data.author) : _data.author;
+		const auto author = settings.filterZalgo()
+			? filterZalgo(_data.author)
+			: _data.author;
 		const auto prefix = !author.isEmpty()
 			? (editedIcon ? u" "_q : u", "_q)
 			: QString();
@@ -640,11 +690,9 @@ void BottomInfo::layoutDateText() {
 			? Ui::FormatDateTimeSavedFrom(_data.date)
 			: formatMessageTime(_data.date.time());
 
-		const auto date = TextWithEntities{}
-			.append(edited)
-			.append(dateStr);
+		const auto date = tr::marked().append(edited).append(dateStr);
 
-		const auto afterAuthor = TextWithEntities{}.append(prefix).append(date);
+		const auto afterAuthor = tr::marked(prefix).append(date);
 		const auto afterAuthorWidth = st::msgDateFont->width(afterAuthor.text);
 		const auto authorWidth = st::msgDateFont->width(author);
 		const auto maxWidth = st::maxSignatureSize;
@@ -654,15 +702,16 @@ void BottomInfo::layoutDateText() {
 			? st::msgDateFont->elided(author, maxWidth - afterAuthorWidth)
 			: author;
 
-		auto full = TextWithEntities{};
-		if (_data.flags & Data::Flag::Sponsored) {
-			// ...
-		} else if (_data.flags & Data::Flag::Imported) {
-			full.append(burnt).append(deleted).append(date).append(' ').append(tr::lng_imported(tr::now));
-		} else if (name.isEmpty()) {
-			full.append(burnt).append(deleted).append(date);
-		} else {
-			full.append(burnt).append(deleted).append(name).append(afterAuthor);
+		auto full = tr::marked();
+		if (!(_data.flags & Data::Flag::Sponsored)) {
+			full.append(burnt).append(deleted);
+			if (_data.flags & Data::Flag::Imported) {
+				full.append(date).append(' ').append(tr::lng_imported(tr::now));
+			} else if (name.isEmpty()) {
+				full.append(date);
+			} else {
+				full.append(name).append(afterAuthor);
+			}
 		}
 
 		auto helper = Ui::Text::CustomEmojiHelper(
@@ -722,6 +771,19 @@ void BottomInfo::layoutRepliesText() {
 		Ui::NameTextOptions());
 }
 
+void BottomInfo::layoutForwardsText() {
+	if (!AyuSettings::getInstance().showForwardsCount()
+		|| !_data.forwardsCount
+		|| (_data.flags & Data::Flag::Sending)) {
+		_forwards.clear();
+		return;
+	}
+	_forwards.setText(
+		st::msgDateTextStyle,
+		Lang::FormatCountToShort(*_data.forwardsCount).string,
+		Ui::NameTextOptions());
+}
+
 void BottomInfo::layoutEffectText() {
 	if (!_data.effectId) {
 		_effect = nullptr;
@@ -735,7 +797,8 @@ QSize BottomInfo::countOptimalSize() {
 		return { st::historyShortcutStateSpace, st::msgDateFont->height };
 	}
 	auto width = 0;
-	if (!AyuFeatures::MessageShot::isTakingShot() && (_data.flags & (Data::Flag::OutLayout | Data::Flag::Sending))) {
+	if (!AyuFeatures::MessageShot::isTakingShot()
+		&& (_data.flags & (Data::Flag::OutLayout | Data::Flag::Sending))) {
 		width += st::historySendStateSpace;
 	}
 	width += _authorEditedDate.maxWidth();
@@ -747,6 +810,11 @@ QSize BottomInfo::countOptimalSize() {
 	if (!_replies.isEmpty()) {
 		width += st::historyViewsSpace
 			+ _replies.maxWidth()
+			+ st::historyViewsWidth;
+	}
+	if (!_forwards.isEmpty()) {
+		width += st::historyViewsSpace
+			+ _forwards.maxWidth()
 			+ st::historyViewsWidth;
 	}
 	if (_data.flags & Data::Flag::Pinned) {

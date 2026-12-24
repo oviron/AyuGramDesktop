@@ -89,6 +89,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/ayu_settings.h"
 #include "ayu/ayu_state.h"
 
+
 namespace {
 
 constexpr auto kNewBlockEachMessage = 50;
@@ -155,6 +156,9 @@ void CopyDraftForThread(
 		MsgId topicRootId,
 		PeerId monoforumPeerId,
 		bool suggestAllowed) {
+	if (to->textWithTags != from.textWithTags) {
+		to->aiApplied = false;
+	}
 	to->textWithTags = from.textWithTags;
 	to->reply = from.reply;
 	to->reply.topicRootId = topicRootId;
@@ -812,6 +816,22 @@ void History::destroyMessagesBySublist(not_null<PeerData*> sublistPeer) {
 	const auto peerId = sublistPeer->id;
 	for (const auto &message : _items) {
 		if (message->sublistPeerId() == peerId) {
+			toDestroy.push_back(message.get());
+		}
+	}
+	if (!toDestroy.empty()) {
+		owner().notifyItemsAboutToBeDestroyed(toDestroy);
+	}
+	for (const auto &item : toDestroy) {
+		item->destroy();
+	}
+}
+
+void History::destroyDeletedMessages(MsgId topicRootId) {
+	auto toDestroy = std::vector<not_null<HistoryItem*>>();
+	for (const auto &message : _items) {
+		if (message->isDeleted()
+			&& (!topicRootId || message->topicRootId() == topicRootId)) {
 			toDestroy.push_back(message.get());
 		}
 	}
@@ -2918,7 +2938,9 @@ Dialogs::UnreadState History::computeUnreadState() const {
 	result.mentions = unreadMentions().has() ? 1 : 0;
 	const auto peer = this->peer.get();
 	const auto &settings = AyuSettings::getInstance();
-	const auto hideReactions = (peer->isChannel() && !peer->isMegagroup() && !settings.showChannelReactions())
+	const auto hideReactions = (peer->isChannel()
+			&& !peer->isMegagroup()
+			&& !settings.showChannelReactions())
 		|| (peer->isMegagroup() && !settings.showGroupReactions())
 		|| (peer->isUser() && !settings.showPrivateChatReactions());
 	result.reactions = hideReactions ? 0 : (unreadReactions().has() ? 1 : 0);

@@ -35,6 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/ayu_settings.h"
 #include "ayu/utils/telegram_helpers.h"
 
+
 namespace {
 
 constexpr auto kVoteRestrictionToastDuration = 5 * crl::time(1000);
@@ -348,10 +349,10 @@ void Polls::sendVotes(
 		}
 		_session->updates().applyUpdates(result);
 		const auto &ghost = AyuSettings::ghost(_session);
-		if (!ghost.sendReadMessages()
-			&& ghost.markReadAfterAction()
-			&& item) {
-			readHistory(item);
+		if (!ghost.sendReadMessages() && ghost.markReadAfterAction()) {
+			if (const auto item = _session->data().message(itemId)) {
+				readHistory(item);
+			}
 		}
 	}).fail([=](const MTP::Error &error) {
 		_pollVotesRequestIds.erase(itemId);
@@ -497,7 +498,10 @@ void Polls::requestStats(
 	const auto item = _session->data().message(itemId);
 	const auto media = item ? item->media() : nullptr;
 	const auto poll = media ? media->poll() : nullptr;
-	if (!item || !item->isRegular() || !poll) {
+	if (!item
+		|| !item->isRegular()
+		|| !poll
+		|| !item->computeUnavailableReason().isEmpty()) {
 		if (fail) {
 			fail(QString());
 		}

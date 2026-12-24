@@ -141,6 +141,15 @@ constexpr auto kLinkProtocols = {
 //		&& IsGoodProtocol(protocolMatch.captured(1));
 //}
 
+[[nodiscard]] bool HasCustomEmojiTag(const TextWithTags::Tag &tag) {
+	for (const auto &part : TextUtilities::SplitTags(tag.id)) {
+		if (Ui::InputField::IsCustomEmojiLink(part)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void EditLinkBox(
 		not_null<Ui::GenericBox*> box,
 		std::shared_ptr<Main::SessionShow> show,
@@ -173,9 +182,24 @@ void EditLinkBox(
 			content,
 			fieldSt,
 			Ui::InputField::Mode::SingleLine,
-			tr::lng_formatting_link_text(),
-			startText),
+			tr::lng_formatting_link_text()),
 		st::markdownLinkFieldPadding);
+	auto label = startText;
+	if (std::ranges::any_of(label.tags, HasCustomEmojiTag)) {
+		text->setCustomTextContext(
+			Core::TextContext({ .session = &show->session() }),
+			[] { return On(PowerSaving::kEmojiChat); },
+			[] { return On(PowerSaving::kChatSpoiler); });
+		for (auto &tag : label.tags) {
+			tag.id = TextUtilities::TagWithRemoved(
+				tag.id,
+				Ui::InputField::kTagBlockquoteCollapsed);
+		}
+		label.tags.removeIf([](const TextWithTags::Tag &tag) {
+			return tag.id.isEmpty();
+		});
+	}
+	text->setTextWithTags(label, Ui::InputField::HistoryAction::Clear);
 	text->setInstantReplaces(Ui::InstantReplaces::Default());
 	text->setInstantReplacesEnabled(
 		Core::App().settings().replaceEmojiValue(),
@@ -463,6 +487,14 @@ Fn<bool(
 				Fn<void(const TextWithTags &, const QString &)>>(
 					std::move(callback));
 			const auto savedText = std::make_shared<TextWithTags>(text);
+			const auto max = [] {
+				constexpr auto kMax = TimeId(2114380800);
+				constexpr auto kLimit = 1098 * 86400; // Server rejects later.
+
+				return TimeId(std::min(
+					int64(base::unixtime::now()) + kLimit,
+					int64(kMax)));
+			};
 			const auto showDateTimeBox = [=](TimeId time) {
 				const auto dateBox = std::make_shared<
 					base::weak_qptr<Ui::GenericBox>>();
@@ -484,7 +516,7 @@ Fn<bool(
 						},
 						.min = [] { return TimeId(1); },
 						.time = time,
-						.max = [] { return TimeId(2114380800); },
+						.max = max,
 					}));
 			};
 			if (existingDate > 0) {
@@ -502,7 +534,7 @@ Fn<bool(
 							base::unixtime::serialize(midday));
 					},
 					.minDate = QDate(1970, 1, 1),
-					.maxDate = QDate(2036, 12, 31),
+					.maxDate = base::unixtime::parse(max()).date(),
 				}));
 			}
 			return true;
@@ -1488,12 +1520,11 @@ std::unique_ptr<Ui::AbstractButton> BoostsToLiftWriteRestriction(
 }
 
 std::unique_ptr<Ui::AbstractButton> AyuForwardWriteRestriction(
-	not_null<QWidget *> parent,
-	const PeerId &peer,
-	const Main::Session &session) {
+		not_null<QWidget*> parent,
+		const PeerId &peer,
+		const Main::Session &session) {
 	using namespace Ui;
 
-	// status and part
 	const auto pair = AyuForward::stateName(peer);
 
 	auto result = std::make_unique<FlatButton>(
@@ -1507,8 +1538,6 @@ std::unique_ptr<Ui::AbstractButton> AyuForwardWriteRestriction(
 		pair.first,
 		st::frozenRestrictionTitle);
 	title->setTextColorOverride(st::historyComposeButton.color->c);
-
-
 	title->setAttribute(Qt::WA_TransparentForMouseEvents);
 	title->show();
 	const auto subtitle = CreateChild<FlatLabel>(
@@ -1518,9 +1547,7 @@ std::unique_ptr<Ui::AbstractButton> AyuForwardWriteRestriction(
 	subtitle->setAttribute(Qt::WA_TransparentForMouseEvents);
 	subtitle->show();
 
-
 	raw->sizeValue() | rpl::on_next([=](QSize size) {
-
 		const auto toggle = [&](auto &&widget, bool shown) {
 			if (widget->isHidden() == shown) {
 				widget->setVisible(shown);
@@ -1540,11 +1567,11 @@ std::unique_ptr<Ui::AbstractButton> AyuForwardWriteRestriction(
 		const auto top = (size.height() - height) / 2;
 		title->moveToLeft(skip, top, size.width());
 		subtitle->moveToLeft(skip, top + title->height(), size.width());
-
 	}, title->lifetime());
 
-	raw->setClickedCallback([&] {
-		AyuForward::cancelForward(peer, session);
+	const auto sessionPtr = &session;
+	raw->setClickedCallback([=] {
+		AyuForward::cancelForward(peer, *sessionPtr);
 	});
 
 	return result;
@@ -1635,14 +1662,6 @@ TextSelection EditFieldSelection(
 		TextSelection selection) {
 	const auto data = text.text.constData();
 	const auto size = int(text.text.size());
-	const auto isCustomEmoji = [](const QString &id) {
-		for (const auto &tag : TextUtilities::SplitTags(id)) {
-			if (tag.startsWith(Ui::InputField::kCustomEmojiTagStart)) {
-				return true;
-			}
-		}
-		return false;
-	};
 	const auto fieldOffset = [&](int requested, bool isEnd) {
 		const auto offset = std::min(requested, size);
 		auto result = 0;
@@ -1651,7 +1670,7 @@ TextSelection EditFieldSelection(
 			auto length = 1;
 			auto collapsed = false;
 			for (const auto &tag : text.tags) {
-				if (tag.offset == p && isCustomEmoji(tag.id)) {
+				if (tag.offset == p && HasCustomEmojiTag(tag)) {
 					length = tag.length;
 					collapsed = true;
 					break;

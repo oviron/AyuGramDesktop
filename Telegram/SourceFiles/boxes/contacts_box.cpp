@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // AyuGram includes
 #include "styles/style_ayu_icons.h"
 
+
 namespace {
 
 class SelectableContactRow final : public PeerListRow {
@@ -49,7 +50,6 @@ public:
 		int y,
 		int outerWidth) override;
 
-protected:
 	QSize rightActionSize() const override;
 	QMargins rightActionMargins() const override;
 	bool rightActionDisabled() const override;
@@ -100,16 +100,9 @@ void SelectableContactRow::paintUserpicOverlay(
 	_check.paint(p, x + shift, y + shift, outerWidth);
 }
 
-bool SelectableContactRow::isMutualContact() const {
-	const auto user = peer()->asUser();
-	return user && (user->flags() & UserDataFlag::MutualContact);
-}
-
 QSize SelectableContactRow::rightActionSize() const {
 	return isMutualContact()
-		? QSize(
-			st::ayuContactsMutualIcon.width(),
-			st::ayuContactsMutualIcon.height())
+		? st::ayuContactsMutualIcon.size()
 		: QSize();
 }
 
@@ -143,6 +136,11 @@ void SelectableContactRow::rightActionPaint(
 	(selected || actionSelected
 		? st::ayuContactsMutualIconOver
 		: st::ayuContactsMutualIcon).paint(p, x, y, outerWidth);
+}
+
+bool SelectableContactRow::isMutualContact() const {
+	const auto user = peer()->asUser();
+	return user && (user->flags() & UserDataFlag::MutualContact);
 }
 
 class ContactsListController final
@@ -254,8 +252,8 @@ void ContactsListController::rowMiddleClicked(not_null<PeerListRow*> row) {
 
 void ContactsListController::rowRightActionClicked(
 		not_null<PeerListRow*> row) {
-	if (const auto user = row->peer()->asUser();
-		user && (user->flags() & UserDataFlag::MutualContact)) {
+	const auto user = row->peer()->asUser();
+	if (user && (user->flags() & UserDataFlag::MutualContact)) {
 		delegate()->peerListUiShow()->showToast(
 			tr::ayu_MutualContactInfo(tr::now));
 	}
@@ -267,12 +265,17 @@ base::unique_qptr<Ui::PopupMenu> ContactsListController::rowContextMenu(
 	if (selecting() || !Selectable(row)) {
 		return nullptr;
 	}
+	const auto id = row->id();
 	auto result = base::make_unique_q<Ui::PopupMenu>(
 		parent,
 		st::popupMenuWithIcons);
 	result->addAction(
 		tr::lng_context_select_msg(tr::now),
-		crl::guard(this, [=] { toggleSelected(row); }),
+		crl::guard(this, [=] {
+			if (const auto row = delegate()->peerListFindRow(id)) {
+				toggleSelected(row);
+			}
+		}),
 		&st::menuIconSelect);
 	return result;
 }

@@ -2891,7 +2891,7 @@ void HistoryItem::applySentMessage(const MTPDmessage &data) {
 	} else {
 		_flags &= ~MessageFlag::InvertMedia;
 	}
-	if (data.is_noforwards()) {
+	if (data.is_ayuNoforwards()) {
 		_flags |= MessageFlag::AyuNoForwards;
 	} else {
 		_flags &= ~MessageFlag::AyuNoForwards;
@@ -2965,7 +2965,10 @@ void HistoryItem::applySentMessage(const MTPDmessage &data) {
 	}
 	addToSharedMediaIndex();
 	setIsPinned(data.is_pinned());
-	addToMessagesIndex();
+	// Replacing media on an existing item does not extend loaded history.
+	if (!isLocalUpdateMedia()) {
+		addToMessagesIndex();
+	}
 	invalidateChatListEntry();
 	if (const auto period = data.vttl_period(); period && period->v > 0) {
 		applyTTL(data.vdate().v + period->v);
@@ -3150,12 +3153,12 @@ void HistoryItem::clearMediaAsExpired() {
 	const auto media = this->media();
 	if (!media || !media->ttlSeconds()) {
 		return;
-	} else if (isIncomingUnreadMedia()) {
+	}
+	const auto &settings = AyuSettings::getInstance();
+	if (settings.saveDeletedMessages() && isIncomingUnreadMedia()) {
 		return;
 	}
-
 	unarmMediaDestroy();
-	const auto &settings = AyuSettings::getInstance();
 	if (settings.saveDeletedMessages()) {
 		RemoveComponents(HistoryServiceSelfDestruct::Bit());
 		_history->owner().requestItemViewRefresh(this);
@@ -3996,11 +3999,15 @@ void HistoryItem::updateReactionsUnknown() {
 
 const std::vector<Data::MessageReaction> &HistoryItem::reactions() const {
 	static const auto kEmpty = std::vector<Data::MessageReaction>();
-	return _reactions && !AyuFeatures::MessageShot::ignoreRender(AyuFeatures::MessageShot::RenderPart::Reactions) ? _reactions->list() : kEmpty;
+	const auto hidden = AyuFeatures::MessageShot::ignoreRender(
+		AyuFeatures::MessageShot::RenderPart::Reactions);
+	return (_reactions && !hidden) ? _reactions->list() : kEmpty;
 }
 
 std::vector<Data::MessageReaction> HistoryItem::reactionsWithLocal() const {
-	if (!_reactions || AyuFeatures::MessageShot::ignoreRender(AyuFeatures::MessageShot::RenderPart::Reactions)) {
+	const auto hidden = AyuFeatures::MessageShot::ignoreRender(
+		AyuFeatures::MessageShot::RenderPart::Reactions);
+	if (!_reactions || hidden) {
 		return {};
 	}
 	auto result = _reactions->list();
@@ -4489,12 +4496,14 @@ void HistoryItem::setAyuHint(const QString &hint) {
 				&& this->author()->isMegagroup();
 		} else if (/* isService() && */!_text.empty()) {
 			const auto data = Get<HistoryServiceData>();
-			const auto postfix = QString(" (%1)").arg(hint);
+			const auto postfix = u" (%1)"_q.arg(hint);
 			if (!_text.text.endsWith(postfix)) { // fix stacking for TTL messages
 				auto prepared = PreparedServiceText{
 					.text = _text.append(postfix),
-					.links = data->textLinks
 				};
+				if (data) {
+					prepared.links = data->textLinks;
+				}
 				setServiceText(std::move(prepared));
 			}
 		} else {
@@ -4702,7 +4711,9 @@ void HistoryItem::applyTTL(TimeId destroyAt) {
 		const auto session = &_history->session();
 		crl::on_main(session, [session, id = fullId()]{
 			if (const auto item = session->data().message(id)) {
-				processMessageDelete(item);
+				if (!SaveDeletedMessage(item)) {
+					session->data().destroyMessageWithCacheCleanup(item);
+				}
 			}
 		});
 	} else {
@@ -4922,6 +4933,8 @@ FullReplyTo HistoryItem::replyTo() const {
 			result.messageId = { replyToPeer, id };
 			result.quote = fields.quote;
 			result.quoteOffset = fields.quoteOffset;
+			result.todoItemId = fields.todoItemId;
+			result.pollOption = fields.pollOption;
 			result.richQuote = fields.richQuote;
 		}
 		if (const auto id = fields.storyId) {
@@ -4948,7 +4961,7 @@ void HistoryItem::detectTextLinks(
 }
 
 void HistoryItem::setText(TextWithEntities textWithEntities) {
-	auto text = textWithEntities;
+	auto text = std::move(textWithEntities);
 	const auto &settings = AyuSettings::getInstance();
 	if (settings.filterZalgo()) {
 		text.text = filterZalgo(text.text);

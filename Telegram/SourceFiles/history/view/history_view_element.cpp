@@ -82,10 +82,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_iv.h"
 
 // AyuGram includes
-#include "data/data_groups.h"
 #include "ayu/ayu_settings.h"
 #include "ayu/features/message_shot/message_shot.h"
 #include "ayu/utils/telegram_helpers.h"
+#include "data/data_groups.h"
 #include "styles/style_ayu_styles.h"
 
 
@@ -114,6 +114,8 @@ namespace {
 // A new message from the same sender is attached to previous within 15 minutes.
 constexpr int kAttachMessageToPreviousSecondsDelta = 900;
 constexpr auto kMaxShownLine = 1024 * 1024;
+constexpr auto kDeletedOpacity = 0.7;
+constexpr auto kDeletedOpacityDuration = crl::time(500);
 
 Element *HoveredElement/* = nullptr*/;
 Element *PressedElement/* = nullptr*/;
@@ -791,9 +793,7 @@ QString DateTooltipText(not_null<Element*> view) {
 		dateText += '\n' + tr::lng_you_paid_stars(tr::now, lt_count, stars);
 	}
 	if (!item->isLocal()) {
-		dateText += '\n';
-		dateText += "ID: ";
-		dateText += QString::number(item->id.bare);
+		dateText += u"\nID: "_q + QString::number(item->id.bare);
 	}
 	return dateText;
 }
@@ -861,13 +861,15 @@ void UnreadBar::paint(
 		const auto pillX = (w - pillWidth) / 2;
 		const auto pillY = y + marginTop();
 
-		QPainterPath path;
-		path.addRoundedRect(pillX,
-							pillY,
-							pillWidth,
-							pillHeight,
-							static_cast<double>(pillHeight) / 2,
-							static_cast<double>(pillHeight) / 2);
+		const auto radius = pillHeight / 2.;
+		auto path = QPainterPath();
+		path.addRoundedRect(
+			pillX,
+			pillY,
+			pillWidth,
+			pillHeight,
+			radius,
+			radius);
 		p.fillPath(path, st->historyUnreadBarBg());
 
 		const auto textY = pillY
@@ -1071,12 +1073,21 @@ void ForumThreadBar::Paint(
 			+ st::msgServicePadding.right());
 
 	if (sublist) {
+		auto clip = QPainterPath();
+		clip.addEllipse(
+			left + skip,
+			y + st::msgServiceMargin.top() + skip,
+			userpic,
+			userpic);
+		p.save();
+		p.setClipPath(clip, Qt::IntersectClip);
 		sublist->sublistPeer()->paintUserpic(
 			p,
 			view,
 			left + skip,
 			y + st::msgServiceMargin.top() + skip,
 			userpic);
+		p.restore();
 	}
 
 	const auto textLeft = left + skip + userpic + skip * 2;
@@ -1529,9 +1540,9 @@ float64 Element::deletedOpacity() const {
 			const auto allDeleted = ranges::all_of(
 				group->items,
 				&HistoryItem::isDeleted);
-			return allDeleted ? 0.7 : 1.;
+			return allDeleted ? kDeletedOpacity : 1.;
 		}
-		const auto opacity = _deletedOpacityAnimation.value(0.7);
+		const auto opacity = _deletedOpacityAnimation.value(kDeletedOpacity);
 		if (!_deletedOpacityAnimation.animating()) {
 			_deletedOpacityAnimationTarget = nullptr;
 		}
@@ -1559,8 +1570,8 @@ void Element::startDeletedAnimation() {
 			return false;
 		},
 		1.,
-		0.7,
-		500,
+		kDeletedOpacity,
+		kDeletedOpacityDuration,
 		anim::easeOutCubic);
 }
 
@@ -1752,7 +1763,8 @@ int Element::skipBlockWidth() const {
 	if (hidesBottomInfo()) {
 		return 0;
 	}
-	if (AyuFeatures::MessageShot::ignoreRender(AyuFeatures::MessageShot::RenderPart::Date)) {
+	using AyuFeatures::MessageShot::RenderPart;
+	if (AyuFeatures::MessageShot::ignoreRender(RenderPart::Date)) {
 		return st::msgDateDelta.x();
 	}
 
@@ -3363,7 +3375,9 @@ Element *Element::previousInBlocks() const {
 
 Element *Element::previousDisplayedInBlocks() const {
 	auto result = previousInBlocks();
-	while (result && ((result->data()->isEmpty() || result->isHidden()) && !isMessageHidden(data()))) {
+	while (result
+		&& (result->data()->isEmpty() || result->isHidden())
+		&& !isMessageHidden(data())) {
 		result = result->previousInBlocks();
 	}
 	return result == this ? nullptr : result;
@@ -3384,7 +3398,9 @@ Element *Element::nextInBlocks() const {
 
 Element *Element::nextDisplayedInBlocks() const {
 	auto result = nextInBlocks();
-	while (result && ((result->data()->isEmpty() || result->isHidden()) && !isMessageHidden(data()))) {
+	while (result
+		&& (result->data()->isEmpty() || result->isHidden())
+		&& !isMessageHidden(data())) {
 		result = result->nextInBlocks();
 	}
 	return result == this ? nullptr : result;
@@ -4092,29 +4108,45 @@ TextSelection FindSearchQueryHighlight(
 		QStringView lower) {
 	const auto inside = text.toLower();
 	const auto find = [&](QStringView part) {
-		auto skip = 0;
-		if (const auto from = inside.indexOf(part, skip); from >= 0) {
+		for (auto from = inside.indexOf(part); from >= 0
+			; from = inside.indexOf(part, from + 1)) {
 			if (!from || !inside[from - 1].isLetterOrNumber()) {
 				return int(from);
 			}
-			skip = from + 1;
 		}
 		return -1;
+	};
+	const auto selection = [&](int from, int till) {
+		if (inside.size() == text.size()) {
+			return TextSelection{ uint16(from), uint16(till) };
+		}
+		// toLower() makes U+0130 two units long, map back to the text.
+		auto original = 0;
+		auto lowered = 0;
+		const auto endpoint = [&](int offset) {
+			while (lowered < offset) {
+				lowered += (text[original++].unicode() == 0x130) ? 2 : 1;
+			}
+			return original;
+		};
+		const auto start = endpoint(from);
+		const auto end = endpoint(till);
+		return TextSelection{ uint16(start), uint16(end) };
 	};
 	if (const auto from = find(lower); from >= 0) {
 		const auto till = from + lower.size();
 		if (till >= inside.size()
 			|| !(inside.begin() + till)->isLetterOrNumber()) {
-			return { uint16(from), uint16(till) };
+			return selection(from, till);
 		}
 	}
 	const auto tillEndOfWord = [&](int from) {
 		for (auto till = from + 1; till != inside.size(); ++till) {
 			if (!inside[till].isLetterOrNumber()) {
-				return TextSelection{ uint16(from), uint16(till) };
+				return selection(from, till);
 			}
 		}
-		return TextSelection{ uint16(from), uint16(inside.size()) };
+		return selection(from, inside.size());
 	};
 	const auto words = Ui::Text::Words(lower);
 	for (const auto &word : words) {

@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/media/history_view_media.h"
 #include "ui/chat/message_bubble.h"
 
+
 namespace HistoryView {
 namespace {
 
@@ -367,7 +368,9 @@ void Sticker::paintAnimationFrame(
 			base::duplicate(image),
 			context.st->msgStickerOverlay()->c)
 		: image;
-	prepared = Images::Round(std::move(prepared), MediaRoundingMask(rounding));
+	prepared = Images::Round(
+		std::move(prepared),
+		MediaRoundingMask(rounding));
 	const auto size = prepared.size() / style::DevicePixelRatio();
 	p.drawImage(
 		QRect(
@@ -491,7 +494,9 @@ QPixmap Sticker::paintedPixmap(const PaintContext &context) const {
 		? _dataMedia->getStickerLargeNow()
 		: _dataMedia->getStickerLarge();
 	if (image) {
-		return image->pix(useSize, { .colored = colored, .options = roundOptions });
+		return image->pix(
+			useSize,
+			{ .colored = colored, .options = roundOptions });
 	//
 	// Inline thumbnails can't have alpha channel.
 	//
@@ -500,11 +505,16 @@ QPixmap Sticker::paintedPixmap(const PaintContext &context) const {
 	//		useSize,
 	//		{ .colored = colored, .options = Images::Option::Blur });
 	} else if (good) {
-		return good->pix(useSize, { .colored = colored, .options = roundOptions });
+		return good->pix(
+			useSize,
+			{ .colored = colored, .options = roundOptions });
 	} else if (const auto thumbnail = _dataMedia->thumbnail()) {
 		return thumbnail->pix(
 			useSize,
-			{ .colored = colored, .options = Images::Option::Blur | roundOptions });
+			{
+				.colored = colored,
+				.options = Images::Option::Blur | roundOptions,
+			});
 	}
 	return QPixmap();
 }

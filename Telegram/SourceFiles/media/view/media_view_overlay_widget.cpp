@@ -1525,7 +1525,7 @@ QSize OverlayWidget::videoSize() const {
 bool OverlayWidget::streamingRequiresControls() const {
 	return !_stories
 		&& _document;
-	// AyuGram: allow vieo messages seeking
+	// AyuGram: allow video messages seeking
 	//  && (!_document->isAnimation() || _document->isVideoMessage());
 }
 
@@ -1871,9 +1871,9 @@ void OverlayWidget::updateControls() {
 	}();
 	_dateText = d.isValid() ? Ui::FormatDateTime(d) : QString();
 	if (_photo) {
-		_dateText += QString(", DC%1").arg(_photo->getDC());
+		_dateText += u", DC%1"_q.arg(_photo->getDC());
 	} else if (_document) {
-		_dateText += QString(", DC%1").arg(_document->getDC());
+		_dateText += u", DC%1"_q.arg(_document->getDC());
 	}
 	const auto destroyAt = _message ? _message->mediaDestroyAt() : TimeId();
 	if (destroyAt > 0) {
@@ -3650,11 +3650,14 @@ void OverlayWidget::handleDocumentClick() {
 		_reShow = true;
 		Data::ResolveDocument(
 			findWindow(),
+			uiShow(),
 			_document,
 			_message,
 			_topicRootId,
 			_monoforumPeerId,
-			_drawButtonEnabled);
+			_drawButtonEnabled,
+			nullptr,
+			true);
 		if (_document && _document->loading() && !_radial.animating()) {
 			_radial.start(_documentMedia->progress());
 		}

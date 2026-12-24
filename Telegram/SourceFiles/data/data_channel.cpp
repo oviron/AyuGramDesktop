@@ -145,7 +145,10 @@ void ChannelData::setName(
 	if (settings.filterZalgo()) {
 		filteredName = filterZalgo(filteredName);
 	}
-	updateNameDelayed(filteredName.isEmpty() ? name() : filteredName, {}, newUsername);
+	updateNameDelayed(
+		filteredName.isEmpty() ? name() : filteredName,
+		{},
+		newUsername);
 }
 
 void ChannelData::setUsername(const QString &username) {
@@ -153,20 +156,7 @@ void ChannelData::setUsername(const QString &username) {
 }
 
 void ChannelData::setUsernames(const Data::Usernames &newUsernames) {
-	const auto wasUsername = username();
-	const auto wasUsernames = usernames();
-	_username.setUsernames(newUsernames);
-	const auto nowUsername = username();
-	const auto nowUsernames = usernames();
-	session().changes().peerUpdated(
-		this,
-		UpdateFlag()
-		| ((wasUsername != nowUsername)
-			? UpdateFlag::Username
-			: UpdateFlag())
-		| (!ranges::equal(wasUsernames, nowUsernames)
-			? UpdateFlag::Usernames
-			: UpdateFlag()));
+	updateUsernames(_username, newUsernames);
 }
 
 QString ChannelData::username() const {

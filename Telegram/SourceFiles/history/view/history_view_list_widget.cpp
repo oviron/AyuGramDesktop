@@ -111,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtWidgets/QApplication>
 
 // AyuGram includes
+#include "ayu/ayu_settings.h"
 #include "ayu/features/filters/filters_cache_controller.h"
 #include "ayu/utils/telegram_helpers.h"
 
@@ -685,6 +686,8 @@ ListWidget::ListWidget(
 		}, lifetime());
 	}
 
+	Dialogs::Ui::SubscribeToVideoUserpicsPowerSaving(this, &_videoUserpics);
+
 	_session->data().viewRepaintRequest(
 	) | rpl::on_next([this](Data::RequestViewRepaint data) {
 		if (data.view->delegate() == this) {
@@ -838,6 +841,13 @@ ListWidget::ListWidget(
 	) | rpl::on_next([=](int d) {
 		delegate->listScrollTo(_visibleTop + d, false);
 	}, lifetime());
+
+	if (const auto window = controllerOrNull()) {
+		window->widget()->globalForceClicks(
+		) | rpl::on_next([=](QPoint globalPosition) {
+			forceClicked(globalPosition);
+		}, lifetime());
+	}
 
 	setupHighlightedMenuShortcut();
 }
@@ -3603,12 +3613,18 @@ void ListWidget::paintEvent(QPaintEvent *e) {
 		collapseGapTotal += gap.height;
 	}
 
-	auto from = std::lower_bound(begin(_items), end(_items), clip.top() - collapseGapTotal, [this](auto &elem, int top) {
-		return this->itemTop(elem) + elem->height() <= top;
-	});
-	auto to = std::lower_bound(begin(_items), end(_items), clip.top() + clip.height(), [this](auto &elem, int bottom) {
-		return this->itemTop(elem) < bottom;
-	});
+	const auto from = std::lower_bound(
+		begin(_items),
+		end(_items),
+		clip.top() - collapseGapTotal,
+		[&](const auto &elem, int top) {
+			return itemTop(elem) + elem->height() <= top;
+		});
+	const auto to = std::lower_bound(
+		begin(_items),
+		end(_items),
+		clip.top() + clip.height(),
+		[&](const auto &elem, int bottom) { return itemTop(elem) < bottom; });
 
 	auto context = preparePaintContext(clip);
 	context.highlightPathCache = &_highlightPathCache;
@@ -3728,7 +3744,18 @@ void ListWidget::paintEvent(QPaintEvent *e) {
 			if (markingContentRead
 				&& item->hasUnwatchedEffect()
 				&& _delegate->listAllowsReadEffect(view)) {
-				startEffects.emplace(view);
+				const auto peer = item->history()->peer;
+				const auto &settings = AyuSettings::getInstance();
+				const auto hide = (!settings.showChannelReactions()
+						&& peer->isChannel()
+						&& !peer->isMegagroup())
+					|| (!settings.showGroupReactions() && peer->isMegagroup())
+					|| (!settings.showPrivateChatReactions() && peer->isUser());
+				if (!hide) {
+					startEffects.emplace(view);
+				} else {
+					item->markEffectWatched();
+				}
 			}
 			if (markingContentRead
 				&& interactionsWindow
@@ -3975,7 +4002,13 @@ void ListWidget::paintForumThreadBars(
 			const auto barY = barTop - st::msgServiceMargin.top();
 			const auto width = view->width();
 			if (const auto bar = view->Get<ForumThreadBar>()) {
-				bar->paint(p, context.st, barY, width, _isChatWide, !barInPlace);
+				bar->paint(
+					p,
+					context.st,
+					barY,
+					width,
+					_isChatWide,
+					!barInPlace);
 			} else {
 				_forumThreadBarWidth = ForumThreadBar::PaintForGetWidth(
 					p,
@@ -4524,6 +4557,53 @@ void ListWidget::toggleFavoriteReaction(not_null<Element*> view) const {
 		}
 	}
 	item->toggleReaction(favorite, HistoryReactionSource::Quick);
+}
+
+void ListWidget::forceClicked(QPoint globalPosition) {
+	const auto mousePos = mapFromGlobal(globalPosition);
+	const auto view = _overElement;
+	const auto window = controllerOrNull();
+	if (!view
+		|| !window
+		|| !isVisible()
+		|| inSelectionMode().inSelectionMode
+		|| !rect().contains(mousePos)) {
+		return;
+	}
+	mouseActionCancel();
+
+	const auto link = ClickHandler::getActive();
+	const auto peerId = link
+		? PeerId(link->property(kPeerLinkPeerIdProperty).toULongLong())
+		: PeerId();
+	if (peerId && peerId != view->history()->peer->id) {
+		const auto history = session().data().history(peerId);
+		if (window->showChatPreview({ history, FullMsgId() })) {
+			ClickHandler::unpressed();
+			return;
+		}
+	}
+
+	const auto item = _overItemExact ? _overItemExact : view->data().get();
+	const auto m = mapPointToItem(mousePos, view);
+	const auto inside = (view->pointState(m) != PointState::Outside);
+	const auto media = item->media();
+	if (inside && media) {
+		const auto origin = Data::FileOrigin(item->fullId());
+		const auto show = window->uiShow();
+		if (const auto document = media->document()) {
+			_wasForceClickPreview = show->showMediaPreview(
+				(document->sticker()
+					? document->stickerSetOrigin()
+					: origin),
+				document);
+		} else if (const auto photo = media->photo()) {
+			_wasForceClickPreview = show->showMediaPreview(origin, photo);
+		}
+	}
+	if (!_wasForceClickPreview) {
+		toggleFavoriteReaction(view);
+	}
 }
 
 void ListWidget::trySwitchToWordSelection() {
@@ -5190,6 +5270,9 @@ void ListWidget::mouseReleaseEvent(QMouseEvent *e) {
 	if (_middleClickAutoscroll.active()) {
 		_widgetTouch->mouseRelease(e->button());
 		e->accept();
+		return;
+	}
+	if (base::take(_wasForceClickPreview)) {
 		return;
 	}
 	registerReadMetricsActivity();
@@ -6113,7 +6196,7 @@ std::unique_ptr<QMimeData> ListWidget::prepareDrag() {
 		return true;
 	};
 	const auto forwardSelection = uponSelected
-		&& !_delegate->listAllowsDragForward()
+		&& (_selected.size() == 1 || !_delegate->listAllowsDragForward())
 		&& !_selected.empty()
 		&& canForwardAll();
 	if (auto mimeData = TextUtilities::MimeDataFromText(selectedText)) {
@@ -7176,21 +7259,34 @@ QAccessible::Role ListWidget::accessibilityChildSubItemRole() const {
 	return QAccessible::Cell;
 }
 
-QString ListWidget::accessibilityChildSubItemName(
-		int row,
-		int column) const {
+auto ListWidget::accessibilitySubItemAt(int row, int column) const
+-> std::optional<HistoryView::MessageSubItem> {
 	const auto barIndex = accessibilityUnreadBarIndex();
 	if (barIndex >= 0 && row == barIndex) {
-		return {};
+		return std::nullopt;
 	}
 	const auto &active = computeActiveColumns(row);
 	if (column < 0 || column >= int(active.size())) {
-		return {};
+		return std::nullopt;
 	}
-	return HistoryView::MessageSubItemLabel(active[column]);
+	return active[column];
 }
 
-QString ListWidget::accessibilityChildSubItemValue(
+QString ListWidget::accessibilityChildSubItemDescription(
+		int row,
+		int column) const {
+	const auto item = accessibilitySubItemAt(row, column);
+	return item ? HistoryView::MessageSubItemLabel(*item) : QString();
+}
+
+QString ListWidget::accessibilityChildSubItemIdentifier(
+		int row,
+		int column) const {
+	const auto item = accessibilitySubItemAt(row, column);
+	return item ? HistoryView::MessageSubItemIdentifier(*item) : QString();
+}
+
+QString ListWidget::accessibilityChildSubItemName(
 		int row,
 		int column) const {
 	const auto barIndex = accessibilityUnreadBarIndex();

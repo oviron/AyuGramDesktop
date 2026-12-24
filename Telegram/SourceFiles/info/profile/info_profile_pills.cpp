@@ -60,10 +60,6 @@ PillsRow::PillsRow(
 		music->setOverrideBg(color);
 	}, _lifetime);
 
-	// AyuGram: profile music is shown by the AyuGram row with the cover
-	// (Info::Saved::SetupSavedMusic), not as a pill under the buttons.
-	music->hide();
-
 	// Without the action buttons the row fits the gap below the status.
 	if (underButtons) {
 		_reserve = rpl::combine(

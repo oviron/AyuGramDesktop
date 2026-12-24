@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // AyuGram includes
 #include "ayu/ayu_settings.h"
 
+
 #if __MAC_OS_X_VERSION_MAX_ALLOWED < 270000
 @interface NSMenuItem (TrayImageVisibility)
 - (void)setPreferredImageVisibility:(NSInteger)visibility;
@@ -217,10 +218,10 @@ void UpdateIcon(const NSStatusItem *status) {
 	auto resultActive = result;
 	resultActive.detach();
 
-    const auto &settings = AyuSettings::getInstance();
-
-	const auto counter = settings.hideNotificationBadge() ? 0 : Core::App().unreadBadge();
-	const auto muted = settings.hideNotificationBadge() ? 0 : Core::App().unreadBadgeMuted();
+	const auto &settings = AyuSettings::getInstance();
+	const auto hideBadge = settings.hideNotificationBadge();
+	const auto counter = hideBadge ? 0 : Core::App().unreadBadge();
+	const auto muted = !hideBadge && Core::App().unreadBadgeMuted();
 
 	const auto &bg = (muted ? st::trayCounterBgMute : st::trayCounterBg);
 	const auto &fg = st::trayCounterFg;

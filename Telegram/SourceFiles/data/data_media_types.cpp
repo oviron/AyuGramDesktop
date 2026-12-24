@@ -1021,7 +1021,7 @@ crl::time MediaPhoto::ttlSeconds() const {
 }
 
 bool MediaPhoto::allowsForward() const {
-	return !ttlSeconds();
+	return true;
 }
 
 bool MediaPhoto::updateInlineResultMedia(const MTPMessageMedia &media) {
@@ -1475,11 +1475,12 @@ bool MediaFile::updateSentMedia(const MTPMessageMedia &media) {
 		return false;
 	}
 	const auto owner = &parent()->history()->owner();
+	const auto previousType = _document->type;
 	owner->documentConvert(_document, *content);
 	if (const auto cover = _videoCover ? data.vvideo_cover() : nullptr) {
 		owner->photoConvert(_videoCover, *cover);
 	}
-	return true;
+	return _document->type == previousType;
 }
 
 std::unique_ptr<HistoryView::Media> MediaFile::createView(

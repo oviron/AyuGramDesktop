@@ -93,10 +93,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
 
-#include <QtGui/QClipboard>
-#include <QtGui/QGuiApplication>
-#include <QtGui/QWindow>
-
 // AyuGram includes
 #include "ayu/ui/settings/settings_main.h"
 #include "ayu/ui/utils/ayu_profile_values.h"
@@ -180,7 +176,9 @@ Cover::Cover(
 			Window::GifPauseReason::Layer);
 	},
 	0, // customStatusLoopsLimit
-	Info::Profile::BadgeType::Extera | Info::Profile::BadgeType::ExteraSupporter | Info::Profile::BadgeType::ExteraCustom)
+	(Info::Profile::BadgeType::Extera
+		| Info::Profile::BadgeType::ExteraSupporter
+		| Info::Profile::BadgeType::ExteraCustom))
 , _userpic(
 	this,
 	controller,
@@ -201,8 +199,7 @@ Cover::Cover(
 	const auto hook = [=](Ui::FlatLabel::ContextMenuRequest request) {
 		if (request.selection.empty()) {
 			const auto callback = [=] {
-				auto id = IDString(_user);
-				TextUtilities::SetClipboardText({ id });
+				TextUtilities::SetClipboardText({ IDString(_user) });
 			};
 			request.menu->addAction(
 				tr::ayu_ContextCopyID(tr::now),
@@ -338,8 +335,11 @@ void Cover::refreshNameGeometry(int newWidth) {
 	if (const auto width = _badge.widget() ? _badge.widget()->width() : 0) {
 		nameWidth -= st::infoVerifiedCheckPosition.x() + width;
 	}
-	if (const auto width = _exteraBadge.widget() ? _exteraBadge.widget()->width() : 0) {
-		nameWidth -= st::infoVerifiedCheckPosition.x() + width;
+	const auto exteraWidth = _exteraBadge.widget()
+		? _exteraBadge.widget()->width()
+		: 0;
+	if (exteraWidth) {
+		nameWidth -= st::infoVerifiedCheckPosition.x() + exteraWidth;
 	}
 	_name->resizeToNaturalWidth(nameWidth);
 	_name->moveToLeft(nameLeft, nameTop, newWidth);
@@ -349,8 +349,8 @@ void Cover::refreshNameGeometry(int newWidth) {
 	_badge.move(badgeLeft, badgeTop, badgeBottom);
 	const auto exteraBadgeLeft = badgeLeft
 		+ (_badge.widget()
-			   ? (_badge.widget()->width() + st::infoVerifiedCheckPosition.x())
-			   : 0);
+			? (_badge.widget()->width() + st::infoVerifiedCheckPosition.x())
+			: 0);
 	_exteraBadge.move(exteraBadgeLeft, badgeTop, badgeBottom);
 }
 

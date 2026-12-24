@@ -448,7 +448,7 @@ void writeSettings() {
 
 	if (!QDir().exists(_basePath)) QDir().mkpath(_basePath);
 
-    AyuSettings::save();
+	AyuSettings::save();
 
 	// We dropped old test authorizations when migrated to multi auth.
 	//const auto name = cTestMode() ? u"settings_test"_q : u"settings"_q;
@@ -571,7 +571,7 @@ void writeAutoupdatePrefix(const QString &prefix) {
 	}
 
 	const auto current = readAutoupdatePrefixRaw();
-    const auto fixedPrefix = QString::fromStdString("https://update.ayugram.one/");
+	const auto fixedPrefix = u"https://update.ayugram.one/"_q;
 	if (current != fixedPrefix) {
 		AutoupdatePrefix(fixedPrefix);
 		QFile f(autoupdatePrefixFile());
@@ -881,6 +881,9 @@ public:
 			_doc = nullptr;
 		}
 	}
+	[[nodiscard]] bool readable() const {
+		return _doc != nullptr;
+	}
 	void process() override {
 		if (!_doc) return;
 
@@ -925,10 +928,16 @@ void countVoiceWaveform(not_null<Data::DocumentMedia*> media) {
 	const auto document = media->owner();
 	if (const auto voice = document->voice()) {
 		if (_localLoader) {
+			auto task = std::make_unique<CountWaveformTask>(media);
+			if (!task->readable()) {
+				voice->waveform.resize(1);
+				voice->waveform[0] = -2;
+				voice->wavemax = 0;
+				return;
+			}
 			voice->waveform.resize(1 + sizeof(TaskId));
 			voice->waveform[0] = -1; // counting
-			TaskId taskId = _localLoader->addTask(
-				std::make_unique<CountWaveformTask>(media));
+			const auto taskId = _localLoader->addTask(std::move(task));
 			memcpy(voice->waveform.data() + 1, &taskId, sizeof(taskId));
 		}
 	}

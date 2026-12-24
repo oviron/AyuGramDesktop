@@ -51,6 +51,27 @@ void ClipPainterForLock(QPainter &p, bool roundview, const QRect &r) {
 	p.setClipPath(clipPath);
 }
 
+[[nodiscard]] bool HasLock(not_null<HistoryItem*> item, bool summarize) {
+	const auto session = &item->history()->session();
+	if (session->premium()) {
+		return false;
+	}
+	const auto transcribes = &session->api().transcribes();
+	if (summarize) {
+		return transcribes->summary(item).premiumRequired;
+	}
+	if (transcribes->onDevice(item)
+		|| transcribes->freeFor(item)
+		|| transcribes->trialsCount()) {
+		return false;
+	}
+	const auto until = transcribes->trialsRefreshAt();
+	if (!until || base::unixtime::now() >= until) {
+		return false;
+	}
+	return true;
+}
+
 } // namespace
 
 TranscribeButton::TranscribeButton(
@@ -108,6 +129,7 @@ void TranscribeButton::paint(
 	auto hq = PainterHighQualityEnabler(p);
 	const auto opened = _openedAnimation.value(_opened ? 1. : 0.);
 	const auto stm = context.messageStyle();
+	const auto baseOpacity = p.opacity();
 	if (_roundview || _summarize) {
 		_lastPaintedPoint = { x, y };
 		const auto r = QRect(QPoint(x, y), size());
@@ -136,7 +158,7 @@ void TranscribeButton::paint(
 
 		p.drawEllipse(r);
 		if (_summarize) {
-			if (hasLock()) {
+			if (HasLock(_item, _summarize)) {
 				context.st->historyFastTranscribeLock().paint(
 					p,
 					r.topLeft() + st::historyFastSummaryLockPos,
@@ -224,7 +246,7 @@ void TranscribeButton::paint(
 					p.restore();
 				}
 			}
-		} else if (!_loading && hasLock()) {
+		} else if (!_loading && HasLock(_item, _summarize)) {
 			ClipPainterForLock(p, true, r);
 			context.st->historyFastTranscribeIcon().paintInCenter(p, r);
 			p.setClipping(false);
@@ -248,10 +270,9 @@ void TranscribeButton::paint(
 				pen.color(),
 				_st->bg);
 		} else if (state.arcLength < arc::kFullLength) {
-			const auto opacity = p.opacity();
-			p.setOpacity(state.shown * (1. - opened));
+			p.setOpacity(baseOpacity * state.shown * (1. - opened));
 			p.drawArc(r, state.arcFrom, state.arcLength);
-			p.setOpacity(opacity);
+			p.setOpacity(baseOpacity);
 		}
 
 		return;
@@ -292,7 +313,7 @@ void TranscribeButton::paint(
 	if (opened > 0.) {
 		if (opened != 1.) {
 			p.save();
-			p.setOpacity(opened);
+			p.setOpacity(baseOpacity * opened);
 			p.translate(r.center());
 			p.scale(opened, opened);
 			p.translate(-r.center());
@@ -305,13 +326,13 @@ void TranscribeButton::paint(
 	if (opened < 1.) {
 		if (opened != 0.) {
 			p.save();
-			p.setOpacity(1. - opened);
+			p.setOpacity(baseOpacity * (1. - opened));
 			p.translate(r.center());
 			p.scale(1. - opened, 1. - opened);
 			p.translate(-r.center());
 		}
 
-		if (!_loading && hasLock()) {
+		if (!_loading && HasLock(_item, _summarize)) {
 			ClipPainterForLock(p, false, r);
 			stm->historyTranscribeIcon.paintInCenter(p, r);
 			p.setClipping(false);
@@ -327,28 +348,7 @@ void TranscribeButton::paint(
 			p.restore();
 		}
 	}
-	p.setOpacity(1.);
-}
-
-bool TranscribeButton::hasLock() const {
-	const auto session = &_item->history()->session();
-	if (session->premium()) {
-		return false;
-	}
-	const auto transcribes = &session->api().transcribes();
-	if (_summarize) {
-		return transcribes->summary(_item).premiumRequired;
-	}
-	if (transcribes->onDevice(_item)
-		|| transcribes->freeFor(_item)
-		|| transcribes->trialsCount()) {
-		return false;
-	}
-	const auto until = transcribes->trialsRefreshAt();
-	if (!until || base::unixtime::now() >= until) {
-		return false;
-	}
-	return true;
+	p.setOpacity(baseOpacity);
 }
 
 void TranscribeButton::setOpened(bool opened, Fn<void()> update) {
@@ -389,7 +389,7 @@ ClickHandlerPtr TranscribeButton::link() {
 				: transcribes.toggle(item);
 		}
 		const auto my = context.other.value<ClickHandlerContext>();
-		if (hasLock()) {
+		if (HasLock(item, summarize)) {
 			if (const auto controller = my.sessionWindow.get()) {
 				if (summarize) {
 					Settings::ShowPremium(controller, u"summary"_q);
@@ -401,8 +401,8 @@ ClickHandlerPtr TranscribeButton::link() {
 			}
 		} else {
 			const auto max = session->api().transcribes().trialsMaxLengthMs();
-			const auto doc = _item->media()
-				? _item->media()->document()
+			const auto doc = item->media()
+				? item->media()->document()
 				: nullptr;
 			if (doc && (doc->isVoiceMessage() || doc->isVideoMessage())) {
 				if (doc->duration() > max) {

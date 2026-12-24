@@ -816,10 +816,17 @@ FillMenuResult FillSendMenu(
 			? AyuSettings::ghost(&maybeShow->session())
 			: AyuSettings::ghost();
 		if (ghost.shouldSendWithoutSound()) {
+			const auto silent = Api::SendOptions{
+				.silent = details.silentByDefault,
+			}.sendSilent();
 			menu->addAction(
-				tr::ayu_SendWithSound(tr::now),
-				[=] { action({ Api::SendOptions{ .silent = true } }, details); },
-				&icons.menuUnmute);
+				(silent
+					? tr::lng_send_silent_message(tr::now)
+					: tr::ayu_SendWithSound(tr::now)),
+				[=] {
+					action({ Api::SendOptions{ .silent = !silent } }, details);
+				},
+				silent ? &icons.menuMute : &icons.menuUnmute);
 		} else {
 			AddAlternateSendAction(
 				menu,
@@ -890,6 +897,17 @@ FillMenuResult FillSendMenu(
 				: tr::lng_ai_compose_rewrite_with_ai(tr::now)),
 			[=] { action({ .type = ActionType::AiCompose }, details); },
 			&st::settingsIconChatAutomation);
+		if (aiCompose == AiComposeState::AutoRewrite) {
+			const auto asWritten = menu->addAction(
+				tr::lng_ai_compose_send_as_written(tr::now),
+				Fn<void()>(),
+				&icons.menuSend);
+			asWritten->setActionTriggered([=] {
+				action(
+					{ Api::SendOptions{ .skipAiRewrite = true } },
+					details);
+			});
+		}
 	}
 
 	if (maybeShow) {

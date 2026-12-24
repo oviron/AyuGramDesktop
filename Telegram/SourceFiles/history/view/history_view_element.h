@@ -13,10 +13,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_object.h"
 #include "ui/userpic_view.h"
 
+class QPainter;
+
 // AyuGram includes
 #include "ui/effects/animations.h"
 
-class QPainter;
+
 class History;
 class HistoryBlock;
 class HistoryItem;
@@ -721,6 +723,11 @@ public:
 	void blockquoteExpandChanged();
 
 	virtual void unloadHeavyPart();
+	virtual void unloadTextLayout() {
+	}
+	[[nodiscard]] virtual bool hasTextLayout() const {
+		return false;
+	}
 	void checkHeavyPart();
 
 	void paintCustomHighlight(

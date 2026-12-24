@@ -470,7 +470,8 @@ void UserData::setName(
 		filteredLastName = filterZalgo(filteredLastName);
 	}
 
-	bool changeName = !filteredFirstName.isEmpty() || !filteredLastName.isEmpty();
+	bool changeName = !filteredFirstName.isEmpty()
+		|| !filteredLastName.isEmpty();
 
 	if (changeName && filteredFirstName.trimmed().isEmpty()) {
 		firstName = filteredLastName;
@@ -486,20 +487,7 @@ void UserData::setName(
 }
 
 void UserData::setUsernames(const Data::Usernames &newUsernames) {
-	const auto wasUsername = username();
-	const auto wasUsernames = usernames();
-	_username.setUsernames(newUsernames);
-	const auto nowUsername = username();
-	const auto nowUsernames = usernames();
-	session().changes().peerUpdated(
-		this,
-		UpdateFlag()
-		| ((wasUsername != nowUsername)
-			? UpdateFlag::Username
-			: UpdateFlag())
-		| (!ranges::equal(wasUsernames, nowUsernames)
-			? UpdateFlag::Usernames
-			: UpdateFlag()));
+	updateUsernames(_username, newUsernames);
 }
 
 void UserData::setUsername(const QString &username) {

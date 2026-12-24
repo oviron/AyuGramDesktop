@@ -2716,8 +2716,11 @@ void StickersListWidget::paintSticker(
 
 	auto lottieFrame = QImage();
 
-	QPainterPath path;
-	path.addRoundedRect(QRectF(ppos, size), st::stickerRoundingSize, st::stickerRoundingSize);
+	auto path = QPainterPath();
+	path.addRoundedRect(
+		QRectF(ppos, size),
+		st::stickerRoundingSize,
+		st::stickerRoundingSize);
 
 	p.save();
 
@@ -3381,29 +3384,24 @@ void StickersListWidget::mouseReleaseEvent(QMouseEvent *e) {
 				showStickerSetBox(document, set.id);
 			} else {
 				const auto &settings = AyuSettings::getInstance();
-				auto from = messageSentAnimationInfo(
+				const auto from = messageSentAnimationInfo(
 					sticker->section,
 					sticker->index,
 					document);
-				auto options = Api::SendOptions{
-					.fromStickerSet = (set.set != nullptr),
-				};
-				auto sendStickerCallback = crl::guard(
-					this,
-					[=, this]
-					{
-						_chosen.fire({
-							.document = document,
-							.options = options,
-							.messageSendingFrom = from,
-						});
+				const auto fromStickerSet = (set.set != nullptr);
+				const auto sendStickerCallback = crl::guard(this, [=] {
+					_chosen.fire({
+						.document = document,
+						.options = { .fromStickerSet = fromStickerSet },
+						.messageSendingFrom = from,
 					});
+				});
 
 				if (settings.stickerConfirmation() && _requireConfirmation) {
 					_show->showBox(Ui::MakeConfirmBox({
 						.text = tr::ayu_ConfirmationSticker(),
 						.confirmed = sendStickerCallback,
-						.confirmText = tr::lng_send_button()
+						.confirmText = tr::lng_send_button(),
 					}));
 				} else {
 					sendStickerCallback();

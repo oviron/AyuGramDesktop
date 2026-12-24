@@ -678,9 +678,11 @@ Message::Message(
 
 Message::~Message() {
 	if (_comments
+		|| _textLayoutCache
 		|| _fromNameVerification
 		|| (_fromNameStatus && _fromNameStatus->custom)) {
 		_comments = nullptr;
+		_textLayoutCache = nullptr;
 		_fromNameVerification = nullptr;
 		_fromNameStatus = nullptr;
 		checkHeavyPart();
@@ -1824,7 +1826,7 @@ int Message::marginTop() const {
 	}
 	result += displayedDateHeight();
 	if (const auto bar = Get<UnreadBar>()) {
-		if (!AyuFeatures::MessageShot::isTakingShot()) {
+		if (!AyuFeatures::MessageShot::isTakingShot() && !isHidden()) {
 			result += bar->height();
 		}
 	}
@@ -1889,7 +1891,7 @@ void Message::draw(QPainter &p, PaintContext context) const {
 	const auto stm = context.messageStyle();
 	const auto bubble = drawBubble();
 
-	if (const auto bar = Get<UnreadBar>()) {
+	if (const auto bar = isHidden() ? nullptr : Get<UnreadBar>()) {
 		auto unreadbarh = bar->height();
 		auto aboveh = 0;
 		if (const auto date = Get<DateBadge>()) {
@@ -1921,7 +1923,9 @@ void Message::draw(QPainter &p, PaintContext context) const {
 	auto mediaOnBottom = (mediaDisplayed && media->isBubbleBottom()) || check || (entry/* && entry->isBubbleBottom()*/);
 	auto mediaOnTop = (mediaDisplayed && media->isBubbleTop()) || (entry && entry->isBubbleTop());
 
-	const auto displayInfo = needInfoDisplay() && !AyuFeatures::MessageShot::ignoreRender(AyuFeatures::MessageShot::RenderPart::Date);
+	const auto displayInfo = needInfoDisplay()
+		&& !AyuFeatures::MessageShot::ignoreRender(
+			AyuFeatures::MessageShot::RenderPart::Date);
 	const auto reactionsInBubble = _reactions && embedReactionsInBubble();
 
 	// We need to count geometry without keyboard and reactions
@@ -2512,14 +2516,15 @@ void Message::paintCommentsButton(
 		auto &list = _comments->userpics;
 		const auto limit = HistoryMessageViews::kMaxRecentRepliers;
 		auto filteredRepliers = std::vector<PeerId>();
-		filteredRepliers.reserve(std::min(int(views->recentRepliers.size()), limit));
+		filteredRepliers.reserve(
+			std::min(int(views->recentRepliers.size()), limit));
 		for (const auto peerId : views->recentRepliers) {
 			const auto peer = history()->owner().peer(peerId);
 			if (!peer || FiltersController::isBlocked(peer)) {
 				continue;
 			}
 			filteredRepliers.push_back(peerId);
-			if (filteredRepliers.size() == limit) {
+			if (int(filteredRepliers.size()) == limit) {
 				break;
 			}
 		}
@@ -2720,6 +2725,9 @@ void Message::paintFromName(
 					x - 2 * _fromNameStatus->skip,
 					y + _fromNameStatus->skip),
 				.paused = context.paused || On(PowerSaving::kEmojiStatus),
+				.internal = {
+					.forceFirstFrame = AyuFeatures::MessageShot::isTakingShot(),
+				},
 			};
 			_fromNameStatus->custom->paintWithRepaint(
 				p,
@@ -2839,7 +2847,7 @@ void Message::paintFromName(
 				p.setPen(Qt::NoPen);
 				p.setBrush(bgColor);
 				{
-				auto hq = PainterHighQualityEnabler(p);
+					auto hq = PainterHighQualityEnabler(p);
 					p.drawRoundedRect(
 						pillRect,
 						pill.height / 2.,
@@ -3293,11 +3301,32 @@ void Message::paintText(
 			.cache = &appearing->lineCache,
 		});
 	}
+	const auto historyEntry = (Message::context() == Context::History)
+		&& data()->isHistoryEntry();
+	const auto useLayoutCache = !linePostprocess
+		&& historyEntry
+		&& (height() <= context.area.height());
+	if (!useLayoutCache) {
+		const_cast<Message*>(this)->unloadTextLayout();
+	} else if (!_textLayoutCache) {
+		_textLayoutCache = std::make_unique<Ui::Text::LayoutCache>();
+		history()->owner().registerHeavyViewPart(const_cast<Message*>(this));
+	}
 
 	auto highlightRequest = context.computeHighlightCache();
+	const auto highlight = needRippleMask
+		? &rippleRequest
+		: (highlightRequest ? &*highlightRequest : nullptr);
+	const auto clipText = historyEntry
+		&& !highlight
+		&& (context.skipDrawingParts == PaintContext::SkipDrawingParts::None);
+	const auto margin = st::msgFont->height;
 	const auto textContext = Ui::Text::PaintContext{
 		.position = trect.topLeft(),
 		.availableWidth = std::max(textRealWidth(), trect.width()),
+		.clip = clipText
+			? context.clip.adjusted(0, -margin, 0, margin)
+			: QRect(),
 		.palette = &stm->textPalette,
 		.pre = stm->preCache.get(),
 		.blockquote = context.quoteCache(
@@ -3309,14 +3338,13 @@ void Message::paintText(
 		.pausedEmoji = context.paused || On(PowerSaving::kEmojiChat),
 		.pausedSpoiler = context.paused || On(PowerSaving::kChatSpoiler),
 		.selection = context.selection,
-		.highlight = needRippleMask
-			? &rippleRequest
-			: (highlightRequest ? &*highlightRequest : nullptr),
+		.highlight = highlight,
 		.useFullWidth = true,
 		.linePostprocess = linePostprocess ? &*linePostprocess : nullptr,
 		.repaintEmoji = text().hasCustomEmoji()
 			? delegate()->elementEmojiRepaint(this, p)
 			: nullptr,
+		.layoutCache = useLayoutCache ? _textLayoutCache.get() : nullptr,
 	};
 	text().draw(p, textContext);
 	if (needRippleMask && !ripplePath.isEmpty()) {
@@ -4034,6 +4062,7 @@ void Message::createTopicButtonRipple() {
 
 bool Message::hasHeavyPart() const {
 	return _comments
+		|| _textLayoutCache
 		|| _fromNameVerification
 		|| (_fromNameStatus && _fromNameStatus->custom)
 		|| Element::hasHeavyPart();
@@ -4042,6 +4071,7 @@ bool Message::hasHeavyPart() const {
 void Message::unloadHeavyPart() {
 	Element::unloadHeavyPart();
 	_comments = nullptr;
+	_textLayoutCache = nullptr;
 	_fromNameVerification = nullptr;
 	if (_fromNameStatus) {
 		_fromNameStatus->custom = nullptr;
@@ -4050,6 +4080,17 @@ void Message::unloadHeavyPart() {
 	if (const auto summaryHeader = Get<SummaryHeader>()) {
 		summaryHeader->unloadHeavyPart();
 	}
+}
+
+void Message::unloadTextLayout() {
+	if (_textLayoutCache) {
+		_textLayoutCache = nullptr;
+		checkHeavyPart();
+	}
+}
+
+bool Message::hasTextLayout() const {
+	return (_textLayoutCache != nullptr);
 }
 
 bool Message::hasFromPhoto() const {
@@ -5242,6 +5283,7 @@ SelectedQuote Message::selectedQuote(TextSelection selection) const {
 	const auto &original = item->originalText();
 	if (&translated != &original
 		|| unavailableReasonShown()
+		|| IsAnchoredEphemeral(item)
 		|| selection.empty()
 		|| selection == FullSelection) {
 		return {};
@@ -6018,6 +6060,9 @@ bool Message::hasOutLayout() const {
 	}
 	const auto item = data();
 	if (item->history()->peer->isSelf()) {
+		if (context() == Context::AdminLog) {
+			return false;
+		}
 		if (const auto forwarded = item->Get<HistoryMessageForwarded>()) {
 			if (context() == Context::ShortcutMessages) {
 				return true;
@@ -6169,11 +6214,8 @@ bool Message::displayRightActionComments() const {
 }
 
 std::optional<QSize> Message::rightActionSize() const {
-	if (AyuFeatures::MessageShot::isTakingShot()) {
-		return {};
-	}
-
-	if (context() == Context::MediaEditor) {
+	if (context() == Context::MediaEditor
+		|| AyuFeatures::MessageShot::isTakingShot()) {
 		return std::nullopt;
 	} else if (displayRightActionComments()) {
 		const auto views = data()->Get<HistoryMessageViews>();

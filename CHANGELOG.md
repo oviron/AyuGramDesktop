@@ -1,5 +1,23 @@
 # Changelog
 
+## 7.5.4 - 2026-12-24
+
+- Updated the application base to Telegram Desktop 7.5.4 ahead of an AyuGram
+  release of it: selecting several chats in the list to archive, mute or
+  delete them together, exporting the history of a whole forum or one topic,
+  pausing animated profile pictures in Power Usage settings, a confirmation
+  before a public channel becomes private, faster reconnection after sleep or
+  a network change, and many crash fixes.
+- Took AyuGram's own work up to `b4ae06c`: message filters in the
+  News feed, switches that hide News and Money in the sidebar, reduced
+  network activity, widgets that no longer run by themselves, and its fixes
+  for language switching and deleted messages. AyuGram's language code
+  replaces this fork's rewrite of it.
+- The AyuGram updater keeps checking for updates over HTTP only.
+- `lib_ui` comes from this fork's copy of AyuGram's branch with Telegram
+  Desktop 7.5.4 (`f469747`) merged in; `codegen` is back on AyuGram's
+  repository, and `lib_tl` did not move.
+
 ## 7.5.3 - 2026-12-11
 
 - Updated the application base to Telegram Desktop 7.5.3 ahead of an AyuGram

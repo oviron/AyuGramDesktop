@@ -529,6 +529,7 @@ public:
 		QPoint position,
 		const TextState &replyState) const;
 	void toggleFavoriteReaction(not_null<Element*> view) const;
+	void forceClicked(QPoint globalPosition);
 
 
 	[[nodiscard]] auto scrollKeyEvents() const
@@ -628,7 +629,9 @@ public:
 	QAccessible::Role accessibilityChildSubItemRole() const override;
 	QString accessibilityChildSubItemName(
 		int row, int column) const override;
-	QString accessibilityChildSubItemValue(
+	QString accessibilityChildSubItemDescription(
+		int row, int column) const override;
+	QString accessibilityChildSubItemIdentifier(
 		int row, int column) const override;
 	bool accessibilityChildSupportsActions(int index) const override;
 	quintptr accessibilityChildIdentity(int index) const override;
@@ -692,6 +695,8 @@ private:
 	void pruneAccessibilityIdentities();
 	[[nodiscard]] auto computeActiveColumns(int row) const
 		-> const std::vector<HistoryView::MessageSubItem> &;
+	[[nodiscard]] auto accessibilitySubItemAt(int row, int column) const
+		-> std::optional<HistoryView::MessageSubItem>;
 
 	struct MouseState {
 		MouseState();
@@ -1151,6 +1156,7 @@ private:
 	Qt::CursorShape _cursor = style::cur_default;
 
 	bool _isChatWide = false;
+	bool _wasForceClickPreview = false;
 	bool _refreshingViewer = false;
 	bool _firstContentShown = false;
 	bool _showFinished = false;

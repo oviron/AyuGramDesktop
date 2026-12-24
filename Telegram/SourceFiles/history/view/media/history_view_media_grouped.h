@@ -11,10 +11,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_photo.h"
 #include "history/view/media/history_view_media.h"
 
+class QPainter;
+
 // AyuGram includes
 #include "ui/effects/animations.h"
 
-class QPainter;
 
 namespace Data {
 class Media;

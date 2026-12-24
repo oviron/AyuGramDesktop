@@ -31,8 +31,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/ayu_settings.h"
 #include "ayu/features/message_shot/message_shot.h"
 
+
 namespace HistoryView {
 namespace {
+
+constexpr auto kDeletedAnimationDuration = crl::time(500);
+constexpr auto kDeletedOpacity = 0.7;
 
 [[nodiscard]] bool IsHostedInstantViewMedia(not_null<const Element*> parent) {
 	return parent->Get<InstantViewMediaRuntime>() != nullptr;
@@ -91,11 +95,12 @@ GroupedMedia::GroupedMedia(
 	const auto count = std::min(int(items.size()), kMaxSize);
 	for (auto i = 0; i != count; ++i) {
 		const auto item = items[i];
+		const auto media = item->media();
+		if (!media) {
+			continue; // AyuGram: fix ebe44780-7c8b-4964-ba31-b747c947254f
+		}
 		if (item->computeUnavailableReason().isEmpty()) {
-			// AyuGram: fix ebe44780-7c8b-4964-ba31-b747c947254f
-			if (const auto media = item->media()) {
-				appendPart(media, i);
-			}
+			appendPart(media, i);
 		}
 	}
 
@@ -159,12 +164,15 @@ QSize GroupedMedia::countOptimalSize() {
 			media->initDimensions();
 			accumulate_max(maxWidth, media->maxWidth());
 		}
+		const auto infoOnBottom = isBubbleBottom();
 		auto index = 0;
 		for (const auto &part : _parts) {
 			const auto last = (++index == _parts.size());
 			accumulate_max(
 				maxWidth,
-				part.content->widenGroupingMaxWidth(maxWidth, last));
+				part.content->widenGroupingMaxWidth(
+					maxWidth,
+					last && infoOnBottom));
 		}
 	}
 	auto index = 0;
@@ -419,23 +427,17 @@ void GroupedMedia::draw(QPainter &p, const PaintContext &context) const {
 	auto fullRect = QRect();
 	const auto subpartHighlight = IsSubGroupSelection(highlight);
 
-	auto anyDeleted = false;
-	const auto &settings = AyuSettings::getInstance();
-	const auto perItemOpacityEnabled = settings.semiTransparentDeletedMessages();
+	const auto perItemOpacityEnabled = AyuSettings::getInstance()
+		.semiTransparentDeletedMessages();
 	if (!perItemOpacityEnabled) {
 		for (const auto &part : _parts) {
 			part.deletedAnimation.stop();
 		}
 	}
-	if (perItemOpacityEnabled) {
-		for (const auto &part : _parts) {
-			if (part.item->isDeleted()) {
-				anyDeleted = true;
-			}
-		}
-	}
 	const auto perItemDeletedOpacity = perItemOpacityEnabled
-		&& anyDeleted;
+		&& ranges::any_of(_parts, [](const Part &part) {
+			return part.item->isDeleted();
+		});
 	const auto elementDeletedOpacity = perItemDeletedOpacity
 		? _parent->deletedOpacity()
 		: 1.;
@@ -466,49 +468,44 @@ void GroupedMedia::draw(QPainter &p, const PaintContext &context) const {
 		if (!part.cache.isNull()) {
 			wasCache = true;
 		}
-		if (perItemDeletedOpacity && part.item->isDeleted()) {
+		const auto savedOpacity = p.opacity();
+		const auto deleted = perItemDeletedOpacity && part.item->isDeleted();
+		if (deleted) {
 			if (part.item->wasDeletedAnimated()
 				&& !part.deletedAnimation.animating()) {
 				part.deletedAnimation.start(
 					[parent = _parent] {
-						if (!AyuSettings::getInstance().semiTransparentDeletedMessages()) {
+						if (!AyuSettings::getInstance()
+								.semiTransparentDeletedMessages()) {
 							return false;
 						}
 						parent->repaint();
 						return true;
 					},
 					1.,
-					0.7,
-					500,
+					kDeletedOpacity,
+					kDeletedAnimationDuration,
 					anim::easeOutCubic);
 				part.item->markDeletedAnimated();
 			}
-			const auto itemOpacity = part.deletedAnimation.value(0.7);
+			const auto itemOpacity = part.deletedAnimation.value(
+				kDeletedOpacity);
 			const auto adjustedOpacity = (elementDeletedOpacity > 0.)
 				? (itemOpacity / elementDeletedOpacity)
 				: 0.;
-			const auto savedOp = p.opacity();
-			p.setOpacity(savedOp * adjustedOpacity);
-			part.content->drawGrouped(
-				p,
-				partContext,
-				part.geometry.translated(0, groupPadding.top()),
-				part.sides,
-				applyRoundingSides(rounding, part.sides),
-				highlightOpacity,
-				&part.cacheKey,
-				&part.cache);
-			p.setOpacity(savedOp);
-		} else {
-			part.content->drawGrouped(
-				p,
-				partContext,
-				part.geometry.translated(0, groupPadding.top()),
-				part.sides,
-				applyRoundingSides(rounding, part.sides),
-				highlightOpacity,
-				&part.cacheKey,
-				&part.cache);
+			p.setOpacity(savedOpacity * adjustedOpacity);
+		}
+		part.content->drawGrouped(
+			p,
+			partContext,
+			part.geometry.translated(0, groupPadding.top()),
+			part.sides,
+			applyRoundingSides(rounding, part.sides),
+			highlightOpacity,
+			&part.cacheKey,
+			&part.cache);
+		if (deleted) {
+			p.setOpacity(savedOpacity);
 		}
 		if (!part.cache.isNull()) {
 			nowCache = true;
@@ -533,7 +530,9 @@ void GroupedMedia::draw(QPainter &p, const PaintContext &context) const {
 	if (_parent->media() == this && (!_parent->hasBubble() || isBubbleBottom())) {
 		auto fullRight = width();
 		auto fullBottom = height();
-		if (needInfoDisplay() && !AyuFeatures::MessageShot::ignoreRender(AyuFeatures::MessageShot::RenderPart::Date)) {
+		if (needInfoDisplay()
+			&& !AyuFeatures::MessageShot::ignoreRender(
+				AyuFeatures::MessageShot::RenderPart::Date)) {
 			_parent->drawInfo(
 				p,
 				context,

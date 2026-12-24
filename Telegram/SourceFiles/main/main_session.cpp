@@ -73,8 +73,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "chat_helpers/spellchecker_common.h"
 
 // AyuGram includes
-#include "ayu/ayu_settings.h"
 #include "api/api_blocked_peers.h"
+#include "ayu/ayu_settings.h"
 
 
 namespace Main {
@@ -106,28 +106,31 @@ constexpr auto kTmpPasswordReserveTime = TimeId(10);
 }
 
 void InitializeBlockedPeers(not_null<Main::Session*> session) {
-	const auto offset = std::make_shared<int>(0);
-	const auto allLoaded = std::make_shared<bool>(false);
+	struct State {
+		int offset = 0;
+		bool allLoaded = false;
+	};
+	const auto state = std::make_shared<State>();
 	const auto applySlice = [=](
 			const Api::BlockedPeers::Slice &slice,
 			auto self) -> void {
 		if (slice.list.empty()) {
-			*allLoaded = true;
+			state->allLoaded = true;
 		}
 
-		*offset += slice.list.size();
+		state->offset += slice.list.size();
 		for (const auto &item : slice.list) {
 			if (const auto peer = session->data().peerLoaded(item.id)) {
 				peer->setIsBlocked(true);
 			}
 		}
-		if (*offset >= slice.total) {
-			*allLoaded = true;
+		if (state->offset >= slice.total) {
+			state->allLoaded = true;
 		}
 
-		if (!*allLoaded) {
+		if (!state->allLoaded) {
 			session->api().blockedPeers().request(
-				*offset,
+				state->offset,
 				[=](const Api::BlockedPeers::Slice &slice) {
 					self(slice, self);
 				});

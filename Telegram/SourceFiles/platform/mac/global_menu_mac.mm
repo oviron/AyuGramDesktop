@@ -185,7 +185,7 @@ void SendKeySequence(
 		objectForInfoDictionaryKey:@"CFBundleName"];
 	return [name isKindOfClass:[NSString class]]
 		? QString::fromNSString(name)
-		: u"Telegram"_q;
+		: u"AyuGram"_q;
 }
 
 void ForceDisabled(QAction *action, bool disabled) {
@@ -706,7 +706,6 @@ void Manager::buildGhostModeMenu(QMenu *ghostMode) {
 				}
 			}
 		});
-
 }
 
 void Manager::buildWindowMenu(QMenu *window) {

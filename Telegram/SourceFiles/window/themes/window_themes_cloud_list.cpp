@@ -542,6 +542,12 @@ std::vector<Data::CloudTheme> CloudList::collectAll() const {
 	const auto &object = Background()->themeObject();
 	const auto isDefault = IsEmbeddedTheme(object.pathAbsolute);
 	auto result = _window->session().data().cloudThemes().list();
+	if (AyuFeatures::MessageShot::isChoosingTheme()) {
+		result.erase(ranges::remove_if(result, [](const auto &theme) {
+			return !theme.documentId;
+		}), end(result));
+		return result;
+	}
 	if (!isDefault) {
 		const auto i = ranges::find(
 			result,
@@ -590,8 +596,10 @@ bool CloudList::applyChangesFrom(std::vector<Data::CloudTheme> &&list) {
 	_group->setValue(groupValueForId(appliedElementId()));
 
 	if (AyuFeatures::MessageShot::isChoosingTheme()) {
-		if (const auto selected = AyuFeatures::MessageShot::getSelectedFromCustom()) {
-			_group->setValue(groupValueForId(selected.value().id));
+		const auto selected
+			= AyuFeatures::MessageShot::getSelectedFromCustom();
+		if (selected) {
+			_group->setValue(groupValueForId(selected->id));
 		}
 	}
 	return changed;

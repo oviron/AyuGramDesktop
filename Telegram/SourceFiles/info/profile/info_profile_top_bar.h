@@ -158,8 +158,6 @@ public:
 	void setLocalEmojiStatusId(EmojiStatusId emojiStatusId);
 
 	rpl::producer<int> desiredHeightValue() const override;
-
-	// AyuGram: the profile music row follows the top bar color.
 	rpl::producer<std::optional<QColor>> edgeColor() const;
 
 protected:

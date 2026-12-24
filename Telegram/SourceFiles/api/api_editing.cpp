@@ -117,6 +117,7 @@ mtpRequestId SuggestMessage(
 		? item->savedSublist()
 		: (Data::Thread*)item->history();
 	auto action = SendAction(thread, options);
+	action.options.skipComposerCleanup = true;
 	action.replyTo = FullReplyTo{
 		.messageId = item->fullId(),
 		.monoforumPeerId = (item->history()->amMonoforumAdmin()
@@ -164,7 +165,9 @@ mtpRequestId SuggestMedia(
 	const auto api = &session->api();
 
 	const auto text = textWithEntities.text;
-	const auto textNormalized = reverseLocalPremiumEmoji(textWithEntities, item->history());
+	const auto textNormalized = reverseLocalPremiumEmoji(
+		textWithEntities,
+		item->history());
 	const auto sentEntities = EntitiesToMTP(
 		session,
 		textNormalized.entities,
@@ -315,7 +318,9 @@ mtpRequestId EditMessage(
 	const auto api = &session->api();
 
 	const auto text = textWithEntities.text;
-	const auto textNormalized = reverseLocalPremiumEmoji(textWithEntities, item->history());
+	const auto textNormalized = reverseLocalPremiumEmoji(
+		textWithEntities,
+		item->history());
 	const auto sentEntities = EntitiesToMTP(
 		session,
 		textNormalized.entities,
@@ -649,8 +654,8 @@ mtpRequestId EditTextMessage(
 					(*cover
 						? (*cover)->mtpInput()
 						: MTPInputPhoto()),
-					MTP_int(ttlSeconds),
 					MTP_int(videoTimestamp),
+					MTP_int(ttlSeconds),
 					MTPstring()); // query
 			};
 			takeFileReference = [=] {
@@ -690,20 +695,19 @@ mtpRequestId EditTextMessage(
 			const auto handleReference = [=](
 					const QString &error,
 					mtpRequestId requestId) {
+				const auto operationId = originalRequestId
+					? originalRequestId
+					: requestId;
 				if (!error.startsWith(u"FILE_REFERENCE_"_q)) {
-					fail(error, requestId);
+					fail(error, operationId);
 					return;
 				}
 				const auto retryOrFail = [=] {
 					if (takeFileReference
 						&& (takeFileReference() != usedFileReference)) {
-						repeatRequest(
-							repeatRequest,
-							originalRequestId
-								? originalRequestId
-								: requestId);
+						repeatRequest(repeatRequest, operationId);
 					} else {
-						fail(error, requestId);
+						fail(error, operationId);
 					}
 				};
 				const auto refreshOrigin = [=] {

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Preparing the Windows libraries no longer stops at `libwebp` when another
+  `find` program comes before the Windows one in `PATH`.
+
 ## 7.5.4 - 2026-12-24
 
 - Updated the application base to Telegram Desktop 7.5.4 ahead of an AyuGram

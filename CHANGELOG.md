@@ -1,7 +1,22 @@
 # Changelog
 
-## Unreleased
+## 7.6.0 - 2026-12-29
 
+- Updated the application base to Telegram Desktop 7.6.0 ahead of an AyuGram
+  release of it: undo for deleting chats and messages, archiving, unpinning
+  and bans, the Plain chat style without bubbles, video messages in different
+  shapes, quotes with Markdown, a date range when exporting all data,
+  shortcuts for the microphone and camera in calls, proxies, themes and
+  notifications managed from the command line, and many crash fixes.
+- Took no new AyuGram work: its `dev` has nothing past `b4ae06c`.
+- The `-ghost` switch moved to the new command line parser and also works as
+  `--ghost`.
+- The macOS menu bar follows the native menu of Telegram Desktop 7.6.0 and
+  keeps the Ghost Mode menu.
+- Forwarded voice messages keep their captions.
+- `lib_ui` (`1236fed`) and `lib_tl` (`8f1d249`) come from this fork's copies
+  of AyuGram's branches with Telegram Desktop 7.6.0 merged in; `codegen` did
+  not move.
 - Preparing the Windows libraries no longer stops at `libwebp` when another
   `find` program comes before the Windows one in `PATH`.
 

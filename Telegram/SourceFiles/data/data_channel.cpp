@@ -140,7 +140,7 @@ void ChannelData::setPhoto(const MTPChatPhoto &photo) {
 void ChannelData::setName(
 		const QString &newName,
 		const QString &newUsername) {
-	auto filteredName = newName;
+	auto filteredName = TextUtilities::SingleLine(newName);
 	const auto &settings = AyuSettings::getInstance();
 	if (settings.filterZalgo()) {
 		filteredName = filterZalgo(filteredName);
@@ -211,6 +211,7 @@ void ChannelData::setFlags(ChannelDataFlags which) {
 	const auto wasParticipant = amParticipant();
 	if ((diff & Flag::MonoforumAdmin) && (which & Flag::MonoforumAdmin)) {
 		mgInfo->ensureMonoforum(this);
+		session().local().clearPeerTrustedPayForMessage(id);
 	} else if ((diff & Flag::Forum) && (which & Flag::Forum)) {
 		mgInfo->ensureForum(this);
 	}
@@ -1289,6 +1290,14 @@ void ChannelData::updateLevelHint(int levelHint) {
 	_levelHint = levelHint;
 }
 
+MsgId ChannelData::pinnedMsgIdHint() const {
+	return _pinnedMsgIdHint;
+}
+
+void ChannelData::updatePinnedMsgIdHint(MsgId pinnedMsgIdHint) {
+	_pinnedMsgIdHint = pinnedMsgIdHint;
+}
+
 TimeId ChannelData::subscriptionUntilDate() const {
 	return _subscriptionUntilDate;
 }
@@ -1489,6 +1498,7 @@ void ApplyChannelUpdate(
 	if (const auto pinned = update.vpinned_msg_id()) {
 		SetTopPinnedMessageId(channel, pinned->v);
 	}
+	channel->updatePinnedMsgIdHint(update.vpinned_msg_id().value_or_empty());
 	if (channel->isMegagroup()) {
 		auto commands = ranges::views::all(
 			update.vbot_info().v

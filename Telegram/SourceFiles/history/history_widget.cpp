@@ -1784,7 +1784,7 @@ void HistoryWidget::showRichEditor() {
 				window,
 				item,
 				prepareSendAction({}),
-				_field->getTextWithAppliedMarkdown(),
+				_field->getTextWithAppliedMarkdown(item->originalText().text),
 				crl::guard(this, [=] {
 					cancelEdit();
 				}));
@@ -3029,6 +3029,8 @@ void HistoryWidget::setupShortcuts() {
 			_topBar->showPeerMenu();
 			return true;
 		});
+		request->check(Command::StartCall, 1)
+			&& request->handle([=] { return _topBar->startCall(); });
 		_canSendMessages
 			&& request->check(Command::ShowScheduled, 1)
 			&& request->handle([=] {
@@ -3418,6 +3420,13 @@ bool HistoryWidget::applyDraft(FieldHistoryAction fieldHistoryAction) {
 			_replyEditMsg = _replyTo
 				? session().data().message(_replyTo.messageId)
 				: nullptr;
+			if (_replyEditMsg && IsAnchoredEphemeral(_replyEditMsg)) {
+				_replyEditMsg = nullptr;
+				_replyTo = {
+					.topicRootId = _replyTo.topicRootId,
+					.monoforumPeerId = _replyTo.monoforumPeerId,
+				};
+			}
 			if (_replyEditMsg) {
 				updateReplyEditText(_replyEditMsg);
 				updateReplyToName();
@@ -4174,7 +4183,7 @@ void HistoryWidget::injectSponsoredMessages() const {
 
 void HistoryWidget::refreshAttachBotsMenu() {
 	_attachBotsMenu = nullptr;
-	if (!_history) {
+	if (!_history || _editMsgId) {
 		return;
 	}
 
@@ -4288,7 +4297,11 @@ void HistoryWidget::trackThreadFieldVisibility() {
 
 void HistoryWidget::setEditMsgId(MsgId msgId) {
 	unregisterDraftSources();
+	const auto wasEditing = bool(_editMsgId);
 	_editMsgId = msgId;
+	if (wasEditing != bool(msgId)) {
+		refreshAttachBotsMenu();
+	}
 	if (!msgId) {
 		_mediaEditManager.cancel();
 		_canReplaceMedia = _canAddMedia = false;
@@ -4806,13 +4819,13 @@ void HistoryWidget::updateControlsVisibility() {
 			_botMenu->hide();
 		}
 		if (_tabbedPanel) {
-			_tabbedPanel->hide();
+			_tabbedPanel->hideFast();
 		}
 		if (_voiceRecordBar) {
 			_voiceRecordBar->dismiss();
 		}
 		if (_inlineResults) {
-			_inlineResults->hide();
+			_inlineResults->hideFast();
 		}
 		if (_sendRestriction) {
 			_sendRestriction->hide();
@@ -5015,7 +5028,7 @@ void HistoryWidget::updateControlsVisibility() {
 		_botKeyboardHide->hide();
 		_botCommandStart->hide();
 		if (_tabbedPanel) {
-			_tabbedPanel->hide();
+			_tabbedPanel->hideFast();
 		}
 		if (_voiceRecordBar) {
 			_voiceRecordBar->dismiss();
@@ -5024,7 +5037,7 @@ void HistoryWidget::updateControlsVisibility() {
 			_composeSearch->hideAnimated();
 		}
 		if (_inlineResults) {
-			_inlineResults->hide();
+			_inlineResults->hideFast();
 		}
 		if (_sendRestriction) {
 			_sendRestriction->show();
@@ -5974,7 +5987,10 @@ void HistoryWidget::windowIsVisibleChanged() {
 }
 
 TextWithEntities HistoryWidget::prepareTextForEditMsg() const {
-	const auto textWithTags = _field->getTextWithAppliedMarkdown();
+	const auto original = (_editMsgId && _replyEditMsg)
+		? QStringView(_replyEditMsg->originalText().text)
+		: QStringView();
+	const auto textWithTags = _field->getTextWithAppliedMarkdown(original);
 	const auto prepareFlags = Ui::ItemTextOptions(
 		_history,
 		session().user()).flags;
@@ -6211,9 +6227,7 @@ void HistoryWidget::saveEditMessage(Api::SendOptions options) {
 		options,
 		done,
 		fail,
-		_mediaEditManager.spoilered(),
-		_mediaEditManager.videoCover(),
-		_mediaEditManager.albumOrder());
+		_mediaEditManager.mediaEdit());
 }
 
 void HistoryWidget::hideChildWidgets() {
@@ -6261,7 +6275,7 @@ void HistoryWidget::hideSelectorControlsAnimated() {
 		_supportAutocomplete->hide();
 	}
 	if (_tabbedPanel) {
-		_tabbedPanel->hideAnimated();
+		_tabbedPanel->hideAnimated(TabbedPanel::HideOption::IgnoreShow);
 	}
 	if (_inlineResults) {
 		_inlineResults->hideAnimated();
@@ -6392,6 +6406,7 @@ void HistoryWidget::sendVoice(
 		data.duration,
 		data.video,
 		data.videoSource,
+		data.transcription,
 		action);
 	_voiceRecordBar->clearListenState(data.preview);
 	if (_draftHeldByRecording && !isSearching()) {
@@ -6626,7 +6641,10 @@ void HistoryWidget::sendTextWithTags(
 	const auto hasText = !message.textWithTags.text.trimmed().isEmpty();
 
 	auto wasScrollBottom = std::optional<int>();
-	if (hasText && message.webPage.url.isEmpty()) {
+	if (hasText
+		&& message.webPage.url.isEmpty()
+		&& _list
+		&& !Ui::SelectionBlocksSendingAnimation(_list->inSelectionMode())) {
 		auto from = Ui::PrepareTextSending(
 			_field,
 			textWithTags,
@@ -6634,7 +6652,6 @@ void HistoryWidget::sendTextWithTags(
 			(options.scheduled != 0));
 		if (from) {
 			if (from->fieldText
-				&& _list
 				&& _historyInited
 				&& _history->loadedAtBottom()
 				&& _scroll->scrollTop() >= _scroll->scrollTopMax()) {
@@ -7285,6 +7302,7 @@ void HistoryWidget::clearOverStates() {
 
 bool HistoryWidget::canEditMediaPreview() const {
 	return _editMsgId
+		&& !_mediaEditManager.hasReplacementGif()
 		&& (_photoEditMedia
 			|| FindEditableMessageVideo(_replyEditMsg));
 }
@@ -7781,12 +7799,15 @@ bool HistoryWidget::searchInChatEmbedded(
 		PeerData *searchFrom) {
 	const auto peer = chat.peer(); // windows todo
 	const auto type = controller()->windowId().type;
-	const auto archiveOrNews = (type == Window::SeparateType::Archive)
-		|| (type == Window::SeparateType::News);
+	const auto allowedInList = (type == Window::SeparateType::Archive)
+		|| (type == Window::SeparateType::News)
+		|| (type == Window::SeparateType::Forum
+			&& chat.history()
+			&& !searchFrom);
 	if (!peer
 		|| ((Window::SeparateId(peer) != controller()->windowId())
 			&& !controller()->isPrimary()
-			&& !archiveOrNews)) {
+			&& !allowedInList)) {
 		return false;
 	} else if (_peer != peer) {
 		const auto weak = base::make_weak(this);
@@ -7798,15 +7819,15 @@ bool HistoryWidget::searchInChatEmbedded(
 	if (_peer != peer) {
 		return false;
 	} else if (_composeSearch) {
-		_composeSearch->setQuery(query);
 		_composeSearch->setInnerFocus();
+		_composeSearch->setQuery(query, searchFrom); // May destroy it.
 		return true;
 	}
-	switchToSearch(query);
+	switchToSearch(query, searchFrom);
 	return true;
 }
 
-void HistoryWidget::switchToSearch(QString query) {
+void HistoryWidget::switchToSearch(QString query, PeerData *from) {
 	const auto search = crl::guard(_list, [=] {
 		if (!_peer) {
 			return;
@@ -7818,7 +7839,6 @@ void HistoryWidget::switchToSearch(QString query) {
 
 			updateControlsGeometry();
 		};
-		const auto from = (PeerData*)nullptr;
 		_composeSearch = std::make_unique<HistoryView::ComposeSearch>(
 			this,
 			controller(),
@@ -8523,15 +8543,19 @@ void HistoryWidget::updateFieldPlaceholder() {
 			return tr::lng_message_stars_ph(
 				lt_count,
 				rpl::single(stars * 1.));
-		} else if (const auto channel = peer->asChannel()) {
-			const auto topic = resolveReplyToTopic();
-			const auto topicRootId = topic
-				? topic->rootId()
-				: channel->forum()
+		} else if (const auto channel = peer->asChannel()
+			; channel
+			|| (peer->isForum() && Data::IsBotCreatesTopics(peer))) {
+			const auto topicRootId = peer->forum()
 				? resolveReplyToTopicRootId()
 				: MsgId();
-			if (topicRootId) {
-				auto title = rpl::single(topic
+			if (!channel
+				&& (!topicRootId
+					|| topicRootId == Data::ForumTopic::kGeneralId)) {
+				return tr::lng_bot_off_thread_ph();
+			} else if (topicRootId) {
+				const auto topic = peer->forumTopicFor(topicRootId);
+				auto title = rpl::single((topic && !topic->title().isEmpty())
 					? topic->title()
 					: (topicRootId == Data::ForumTopic::kGeneralId)
 					? u"General"_q
@@ -8539,7 +8563,7 @@ void HistoryWidget::updateFieldPlaceholder() {
 				) | rpl::then(session().changes().topicUpdates(
 					Data::TopicUpdate::Flag::Title
 				) | rpl::filter([=](const Data::TopicUpdate &update) {
-					return (update.topic->peer() == channel)
+					return (update.topic->peer() == peer)
 						&& (update.topic->rootId() == topicRootId);
 				}) | rpl::map([=](const Data::TopicUpdate &update) {
 					return update.topic->title();
@@ -8557,13 +8581,6 @@ void HistoryWidget::updateFieldPlaceholder() {
 			} else {
 				return tr::lng_message_ph();
 			}
-		} else if (const auto user = peer->asUser()) {
-			if (const auto &info = user->botInfo) {
-				if (info->forum() && !info->userCreatesTopics) {
-					return tr::lng_bot_off_thread_ph();
-				}
-			}
-			return tr::lng_message_ph();
 		} else {
 			return tr::lng_message_ph();
 		}
@@ -9171,6 +9188,10 @@ void HistoryWidget::itemRemoved(not_null<const HistoryItem*> item) {
 
 void HistoryWidget::itemEdited(not_null<HistoryItem*> item) {
 	if (item.get() == _replyEditMsg) {
+		if (_replyTo && !_editMsgId && IsAnchoredEphemeral(item)) {
+			cancelReply();
+			return;
+		}
 		updateReplyEditTexts(true);
 	}
 }
@@ -9311,10 +9332,14 @@ Data::SendError HistoryWidget::computeSendRestriction() const {
 
 void HistoryWidget::updateSendRestriction() {
 	const auto restriction = computeSendRestriction();
-	if (_sendRestrictionKey == restriction.text) {
+	auto key = restriction.text;
+	if (const auto lifting = restriction.boostsToLift) {
+		key += u":%1:%2"_q.arg(_peer->id.value).arg(lifting);
+	}
+	if (_sendRestrictionKey == key) {
 		return;
 	}
-	_sendRestrictionKey = restriction.text;
+	_sendRestrictionKey = key;
 	if (AyuForward::isForwarding(_peer->id)) {
 		_sendRestriction = AyuForwardWriteRestriction(this, _peer->id, session());
 	} else if (!restriction) {
@@ -10274,8 +10299,7 @@ bool HistoryWidget::replyToPreviousMessage() {
 	const auto skipLocal = [](HistoryView::Element *from) {
 		auto view = from;
 		while (view
-			&& view->data()->isLocal()
-			&& !CanReplyToEphemeral(view->data())) {
+			&& !CanReplyToItem(view->data())) {
 			view = view->previousDisplayedInBlocks();
 		}
 		return view;
@@ -10320,8 +10344,7 @@ bool HistoryWidget::replyToNextMessage() {
 		if (const auto view = item->mainView()) {
 			auto next = view->nextDisplayedInBlocks();
 			while (next
-				&& next->data()->isLocal()
-				&& !CanReplyToEphemeral(next->data())) {
+				&& !CanReplyToItem(next->data())) {
 				next = next->nextDisplayedInBlocks();
 			}
 			if (next) {
@@ -10536,7 +10559,7 @@ void HistoryWidget::checkPinnedBarState() {
 		: (_migrated && !peerIsChannel(currentPinnedId.peer))
 		? (currentPinnedId.msg - ServerMaxMsgId)
 		: currentPinnedId.msg;
-	if (universalPinnedId == hiddenId) {
+	if (_history->unpinningAll() || universalPinnedId == hiddenId) {
 		if (_pinnedBar) {
 			_pinnedBar->setContent(rpl::single(Ui::MessageBarContent()));
 			_pinnedTracker->reset();
@@ -11359,7 +11382,9 @@ void HistoryWidget::restoreFieldText(
 
 void HistoryWidget::replyToMessage(FullReplyTo id) {
 	if (const auto item = session().data().message(id.messageId)) {
-		if (CanSendReply(item) && !base::IsCtrlPressed()) {
+		if (IsAnchoredEphemeral(item)) {
+			return;
+		} else if (CanSendReply(item) && !base::IsCtrlPressed()) {
 			replyToMessage(item, id);
 		} else if (item->allowsForward()) {
 			const auto show = controller()->uiShow();
@@ -11429,8 +11454,7 @@ void HistoryWidget::processReply(bool passive) {
 		return;
 	}
 	cancelSuggestPost();
-	if (!_processingReplyItem->isRegular()
-		&& !CanReplyToEphemeral(_processingReplyItem)) {
+	if (!CanReplyToItem(_processingReplyItem)) {
 		return processCancel();
 	} else if (const auto forum = _peer->forum()
 		; forum && _processingReplyItem->history() == _history) {
@@ -11637,14 +11661,6 @@ bool HistoryWidget::lastForceReplyReplied(const FullMsgId &replyTo) const {
 		&& (_keyboard->forMsgId()
 			== FullMsgId(_peer->id, _history->lastKeyboardId))
 		&& _keyboard->forMsgId().msg == replyTo.msg;
-}
-
-bool HistoryWidget::lastForceReplyReplied() const {
-	return _peer
-		&& _keyboard->forceReply()
-		&& _keyboard->forMsgId() == replyTo().messageId
-		&& (_keyboard->forMsgId()
-			== FullMsgId(_peer->id, _history->lastKeyboardId));
 }
 
 bool HistoryWidget::cancelReplyOrSuggest(bool lastKeyboardUsed) {

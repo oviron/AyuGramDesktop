@@ -1,9 +1,26 @@
+<div align="center">
+
+<a href="https://github.com/oviron/AyuGramDesktop"><img src="https://raw.githubusercontent.com/oviron/oviron/main/brand/banner-AyuGramDesktop.jpg" alt="AyuGram Desktop: AyuGram на свежем Telegram Desktop" width="100%"></a>
+
+<p>
+  <a href="https://github.com/oviron/AyuGramDesktop/releases/latest"><img src="https://img.shields.io/github/v/release/oviron/AyuGramDesktop?style=flat-square&color=5CB3FF" alt="Release"></a>
+  <a href="https://github.com/oviron/AyuGramDesktop/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/oviron/AyuGramDesktop/checks.yml?branch=dev&style=flat-square&label=checks" alt="Checks"></a>
+  <img src="https://img.shields.io/badge/platform-Windows_x64_%7C_macOS-162B3D?style=flat-square" alt="Windows x64 and macOS">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-2B6CB0?style=flat-square" alt="License: GPL-3.0"></a>
+</p>
+
+</div>
+
 # AyuGram
 
-Этот maintenance-форк собирается поверх релизов AyuGram с исправлениями из
+Этот maintenance-форк [AyuGram](https://github.com/AyuGram/AyuGramDesktop)
+следует за релизами Telegram Desktop и добавляет исправления из
 [журнала изменений](CHANGELOG.md). Он не добавляет функций или личного
-брендинга, сохраняет авторство upstream и предлагает исправления основному
-проекту. Эти сборки не являются официальными релизами upstream.
+брендинга и сохраняет авторство upstream. Эти сборки не являются
+официальными релизами upstream.
+
+**Статус:** поддерживаемый форк. Готовые сборки: Windows x64 и macOS для
+Apple Silicon и Intel. Для Linux берите пакеты upstream ниже.
 
 Релизные артефакты собираются GitHub Actions из помеченного tag исходного кода,
 автоматическое обновление отключено. Подробности описаны в
@@ -138,6 +155,12 @@ dnf install ayugram-desktop
 Flatpak: https://github.com/0FL01/AyuGramDesktop-flatpak
 
 Или следуйте [официальному руководству](https://github.com/AyuGram/AyuGramDesktop/blob/dev/docs/building-linux.md).
+
+## Связанные проекты
+
+- [taugram](https://github.com/oviron/taugram): Telegram для macOS с режимом призрака, форк kidzyaka/taugram
+- [regram](https://github.com/oviron/regram): Telegram для Windows 11 с режимом призрака, форк Unigram
+- [NagramXF-personal](https://github.com/oviron/NagramXF-personal): Nagram XF для Android с исправлениями, которые ещё ждут принятия в исходный проект
 
 ## Пожертвования
 

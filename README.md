@@ -1,14 +1,30 @@
+<div align="center">
+
+<a href="https://github.com/oviron/AyuGramDesktop"><img src="https://raw.githubusercontent.com/oviron/oviron/main/brand/banner-AyuGramDesktop.jpg" alt="AyuGram Desktop: AyuGram on current Telegram Desktop" width="100%"></a>
+
+<p>
+  <a href="https://github.com/oviron/AyuGramDesktop/releases/latest"><img src="https://img.shields.io/github/v/release/oviron/AyuGramDesktop?style=flat-square&color=5CB3FF" alt="Release"></a>
+  <a href="https://github.com/oviron/AyuGramDesktop/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/oviron/AyuGramDesktop/checks.yml?branch=dev&style=flat-square&label=checks" alt="Checks"></a>
+  <img src="https://img.shields.io/badge/platform-Windows_x64_%7C_macOS-162B3D?style=flat-square" alt="Windows x64 and macOS">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-2B6CB0?style=flat-square" alt="License: GPL-3.0"></a>
+</p>
+
+</div>
+
 # AyuGram
 
 ![AyuGram Logo](.github/AyuGram.png) ![AyuChan](.github/AyuChan.png)
 
 [ English  |   [Русский](README-RU.md) ]
 
-This maintenance fork builds on AyuGram, follows Telegram Desktop releases and
-adds the fixes listed in the [changelog](CHANGELOG.md). It adds no
-fork-specific features or personal branding, preserves upstream attribution,
-and offers maintenance changes back to the main project. These builds are not
-official upstream releases.
+This maintenance fork of [AyuGram](https://github.com/AyuGram/AyuGramDesktop)
+follows Telegram Desktop releases and adds the fixes listed in the
+[changelog](CHANGELOG.md). It adds no fork-specific features or personal
+branding and preserves upstream attribution. These builds are not official
+upstream releases.
+
+**Status:** maintained fork. Ready-made builds: Windows x64, and macOS for
+Apple Silicon and Intel. On Linux, use the upstream packages below.
 
 Release artifacts are built from the tagged source by GitHub Actions with
 automatic updates disabled. See [release details](docs/releasing.md).
@@ -138,6 +154,12 @@ dnf install ayugram-desktop
 Flatpak: https://github.com/0FL01/AyuGramDesktop-flatpak
 
 Or follow the [official guide](https://github.com/AyuGram/AyuGramDesktop/blob/dev/docs/building-linux.md).
+
+## Related projects
+
+- [taugram](https://github.com/oviron/taugram): Telegram for macOS with ghost mode, a fork of kidzyaka/taugram
+- [regram](https://github.com/oviron/regram): Telegram for Windows 11 with ghost mode, a fork of Unigram
+- [NagramXF-personal](https://github.com/oviron/NagramXF-personal): Nagram XF for Android with fixes that are still waiting upstream
 
 ## Donation
 

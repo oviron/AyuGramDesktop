@@ -89,7 +89,7 @@ scoop install ayugram
 
 #### Self-built
 
-Follow [official guide](https://github.com/AyuGram/AyuGramDesktop/blob/dev/docs/building-win-x64.md) if you want to
+Follow [official guide](docs/building-win.md) if you want to
 build by yourself.
 
 ### macOS

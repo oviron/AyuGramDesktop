@@ -90,7 +90,7 @@ scoop install ayugram
 
 #### Сборка вручную
 
-Следуйте [официальному руководству](https://github.com/AyuGram/AyuGramDesktop/blob/dev/docs/building-win-x64.md), если
+Следуйте [официальному руководству](docs/building-win.md), если
 вы хотите собрать AyuGram сами.
 
 ### macOS
